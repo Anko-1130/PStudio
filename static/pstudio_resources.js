@@ -101,6 +101,7 @@
       release() {
         if (released) return false;
         released = true;
+        if (records.get(record.id) !== record) return false;
         return release(type, key);
       }
     });
