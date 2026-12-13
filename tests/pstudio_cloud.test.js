@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v5'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v6'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -123,4 +123,20 @@ test('cloud snapshots preserve account language and binary asset inspection meta
   assert.ok(template.includes("window.dispatchEvent(new CustomEvent('pstudio-language-changed'"));
   assert.ok(template.includes("normalizeSceneEnvironment(sourceEnvironment)"));
   assert.ok(template.includes("put(item.name,item.blob,{metadata:item.metadata||undefined})"));
+});
+
+test('Cloud project deletion is explicit and never deletes the local workspace', () => {
+  assert.ok(source.includes('async function deleteCloudProject()'));
+  assert.ok(source.includes("await api('/v1/projects/'+pid,{method:'DELETE'})"));
+  assert.ok(source.includes("localStorage.setItem(SYNC_PAUSE_KEY,currentUser.id)"));
+  assert.ok(source.includes("端末内のプロジェクト・コード・アセットは削除されません。"));
+  assert.ok(source.includes("byId('pstudio-cloud-delete').addEventListener('click'"));
+  assert.ok(source.includes('syncDeletionPaused'));
+});
+
+test('the Cloud UI explains guest storage and account quota limits', () => {
+  assert.ok(source.includes('ゲストデータはこの端末に保存され、別端末では復元できません。'));
+  assert.ok(source.includes('暫定上限はアカウント合計180 MB'));
+  assert.ok(source.includes('CLOUD_STORAGE_LIMIT'));
+  assert.ok(source.includes('PROJECT_LIMIT_REACHED'));
 });
