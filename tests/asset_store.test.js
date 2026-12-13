@@ -356,3 +356,40 @@ test('large Blobs bypass the in-memory resource cache and are read directly from
   assert.equal(await store.get('world.glb'), blob);
   assert.equal(cacheCalls, 0);
 });
+
+
+test('asset replacement and removal invalidate pending runtime-cache reads', async () => {
+  const db = makeWritableDatabase();
+  const invalidations = [];
+  const resourceApi = {
+    invalidatePending(type, key) { invalidations.push(['invalidate', type, key]); },
+    remove(type, key) { invalidations.push(['remove', type, key]); }
+  };
+  const { store } = createStore({
+    indexedDB: {
+      open() {
+        const request = { result: db };
+        queueMicrotask(() => request.onsuccess?.());
+        return request;
+      }
+    },
+    navigator: {
+      storage: {
+        persist: async () => true,
+        estimate: async () => ({ usage: 0, quota: 1024 * 1024 * 1024 })
+      }
+    },
+    PStudioResources: resourceApi,
+    dispatchEvent() {}
+  });
+
+  await store.put('scene.glb', new Blob([new Uint8Array([1, 2, 3])], { type: 'model/gltf-binary' }));
+  await store.remove('scene.glb');
+
+  assert.deepEqual(invalidations, [
+    ['invalidate', 'binary-asset', 'scene.glb'],
+    ['remove', 'binary-asset', 'scene.glb'],
+    ['invalidate', 'binary-asset', 'scene.glb'],
+    ['remove', 'binary-asset', 'scene.glb']
+  ]);
+});
