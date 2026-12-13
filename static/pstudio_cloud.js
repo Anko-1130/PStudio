@@ -218,7 +218,7 @@ function localProjectHasUserContent(){
  for(const [name,content] of Object.entries(defaultFiles))if(name!=='main.scene'&&String(files[name]?.content??'')!==content)return true;
  if(data.active&&data.active!=='main.ps')return true;
  const objects=Array.isArray(data.objects)?data.objects:[];
- const defaults=[['player','Player',160,210,0,0,0,64,64,'player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,56,56,'enemy.ps','#a1a1aa','circle']];
+ const defaults=[['player','Player',160,210,0,0,0,0,64,64,'player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,0,56,56,'enemy.ps','#a1a1aa','circle']];
  const projection=objects.map(o=>[o.id,o.name,o.x,o.y,o.z||0,o.rotationX||0,o.rotationY||0,o.rotationZ||0,o.w,o.h,o.script||'',o.color||'',o.shape||'']);
  if(JSON.stringify(projection)!==JSON.stringify(defaults))return true;
  const env=data.environment||{};
