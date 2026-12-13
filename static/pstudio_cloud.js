@@ -206,6 +206,8 @@ function showUser(user){
 function localProjectHasUserContent(){
  let data=null;try{data=JSON.parse(localStorage.getItem(LOCAL_PROJECT_KEY)||'null');}catch(_){return true;}
  if(!data||typeof data!=='object')return false;
+ const stateFields=new Set(['files','assets','objects','environment','tileMaps','active']);
+ if(Object.keys(data).some(key=>!stateFields.has(key)))return true;
  if((data.assets||[]).length||(data.tileMaps||[]).length)return true;
  const defaultFiles={
   'main.ps':'ps "Hello, PStudio"\n',
@@ -215,13 +217,17 @@ function localProjectHasUserContent(){
  };
  const files=data.files&&typeof data.files==='object'?data.files:{};
  if(Object.keys(files).some(name=>!Object.prototype.hasOwnProperty.call(defaultFiles,name)))return true;
- for(const [name,content] of Object.entries(defaultFiles))if(name!=='main.scene'&&String(files[name]?.content??'')!==content)return true;
+ for(const [name,content] of Object.entries(defaultFiles)){const file=files[name];if(!file||typeof file!=='object'||(file.type!==(name==='main.scene'?'scene':'ps'))||String(file.content??'')!==content||file.locked===true||Object.keys(file).some(key=>!['type','content','locked'].includes(key)))return true;}
  if(data.active&&data.active!=='main.ps')return true;
  const objects=Array.isArray(data.objects)?data.objects:[];
- const defaults=[['player','Player',160,210,0,0,0,0,64,64,'player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,0,56,56,'enemy.ps','#a1a1aa','circle']];
- const projection=objects.map(o=>[o.id,o.name,o.x,o.y,o.z||0,o.rotationX||0,o.rotationY||0,o.rotationZ||0,o.w,o.h,o.script||'',o.color||'',o.shape||'']);
+ const knownObjectFields=new Set(['id','name','x','y','z','rotationX','rotationY','rotationZ','w','h','sprite','script','color','shape']);
+ if(objects.some(o=>!o||typeof o!=='object'||Object.keys(o).some(key=>!knownObjectFields.has(key))))return true;
+ const defaults=[['player','Player',160,210,0,0,0,0,64,64,'','player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,0,56,56,'','enemy.ps','#a1a1aa','circle']];
+ const projection=objects.map(o=>[o.id,o.name,o.x,o.y,o.z||0,o.rotationX||0,o.rotationY||0,o.rotationZ||0,o.w,o.h,o.sprite||'',o.script||'',o.color||'',o.shape||'']);
  if(JSON.stringify(projection)!==JSON.stringify(defaults))return true;
  const env=data.environment||{};
+ const knownEnvironmentFields=new Set(['preset','timeOfDay','timeScale','weather','weatherIntensity','windDirection','windSpeed','transitionSeconds','windTransitionSeconds']);
+ if(Object.keys(env).some(key=>!knownEnvironmentFields.has(key)))return true;
  if((env.preset||'day')!=='day'||Number(env.timeOfDay??12)!==12||Number(env.timeScale||0)!==0||(env.weather||'clear')!=='clear'||Number(env.weatherIntensity||0)!==0||Number(env.windSpeed??.35)!==.35||JSON.stringify(env.windDirection||[1,0])!==JSON.stringify([1,0])||Number(env.transitionSeconds??2.4)!==2.4||Number(env.windTransitionSeconds??1.6)!==1.6)return true;
  return false;
 }
