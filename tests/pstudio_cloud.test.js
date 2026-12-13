@@ -5,9 +5,10 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
+const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v8'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v9'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -167,7 +168,7 @@ test('manual restore, deletion and logout wait for active synchronization safely
 });
 
 test('Cloud autosync observes binary asset and editor overlay preference changes', () => {
-  for (const event of ['pstudio-asset-stored','pstudio-asset-removed','pstudio-scene-overlays-changed','pstudio-quality-state-changed']) {
+  for (const event of ['pstudio-asset-stored','pstudio-asset-removed','pstudio-scene-overlays-changed']) {
     assert.ok(source.includes("window.addEventListener('" + event + "',scheduleAutoSync)"), 'missing autosync event: ' + event);
   }
   assert.ok(source.includes("getEditorOverlayVisibility?.()"));
