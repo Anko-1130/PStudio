@@ -68,7 +68,7 @@ test('cloud client does not embed credentials and explains missing email sender 
 
 test('Google and GitHub OAuth actions preserve the selected account mode', () => {
   assert.ok(source.includes("const intent=mode==='register'?'register':'login'"));
-  assert.ok(source.includes("'&intent='+intent"));
+  assert.ok(source.includes("new URLSearchParams({return_to:window.location.origin,intent})"));
   assert.ok(source.includes("setMode(new URLSearchParams(window.location.search).get('intent'))"));
   assert.ok(source.includes("registering?'で新規登録':'でログイン'"));
 });
