@@ -179,9 +179,9 @@ function localProjectHasUserContent(){
  if(!data||typeof data!=='object')return false;
  if((data.assets||[]).length||(data.tileMaps||[]).length)return true;
  const defaultFiles={
-  'main.ps':'ps "Hello, PStudio"\\n',
-  'player.ps':'x = 160\\ny = 210\\ndraw_rect(x, y, 64, 64)\\n',
-  'enemy.ps':'x = 620\\ny = 210\\ndraw_circle(x, y, 28)\\n',
+  'main.ps':'ps "Hello, PStudio"\n',
+  'player.ps':'x = 160\ny = 210\ndraw_rect(x, y, 64, 64)\n',
+  'enemy.ps':'x = 620\ny = 210\ndraw_circle(x, y, 28)\n',
   'main.scene':''
  };
  const files=data.files&&typeof data.files==='object'?data.files:{};
