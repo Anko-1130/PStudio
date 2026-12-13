@@ -117,6 +117,7 @@
 
   function remove(type, key, options = {}) {
     const id = makeId(type, key);
+    invalidatePending(type, key);
     const record = records.get(id);
     if (!record) return false;
     if (record.refCount > 0 && options.force !== true) {
@@ -124,6 +125,16 @@
     }
     records.delete(id);
     disposeRecord(record, options.reason || 'removed');
+    return true;
+  }
+
+  function invalidatePending(type, key) {
+    const id = makeId(type, key);
+    const entry = pending.get(id);
+    if (!entry) return false;
+    entry.invalidated = true;
+    pending.delete(id);
+    emit('load-invalidated', { type: entry.type, key: entry.key });
     return true;
   }
 
@@ -135,9 +146,20 @@
       cached.lastUsed = ++sequence;
       return cached.value;
     }
-    if (pending.has(id)) return pending.get(id);
+    const active = pending.get(id);
+    if (active) return active.promise;
+    const entry = {
+      type: String(type), key: String(key),
+      category: options.category === 'gpu' ? 'gpu' : 'cpu',
+      invalidated: false, promise: null
+    };
     const promise = (async () => {
       const value = await loader();
+      if (entry.invalidated) {
+        const error = new Error('Resource load invalidated: ' + type + '/' + key);
+        error.name = 'AbortError';
+        throw error;
+      }
       if (value === undefined || value === null) return null;
       const raced = records.get(id);
       if (raced && !raced.disposed) return raced.value;
@@ -145,9 +167,10 @@
       emit('load', { type: String(type), key: String(key) });
       return value;
     })().finally(() => {
-      if (pending.get(id) === promise) pending.delete(id);
+      if (pending.get(id) === entry) pending.delete(id);
     });
-    pending.set(id, promise);
+    entry.promise = promise;
+    pending.set(id, entry);
     return promise;
   }
 
@@ -192,6 +215,12 @@
   function clear(options = {}) {
     const category = options.category || null;
     const force = options.force === true;
+    for (const [id, entry] of [...pending.entries()]) {
+      if (category && entry.category !== category) continue;
+      entry.invalidated = true;
+      pending.delete(id);
+      emit('load-invalidated', { type: entry.type, key: entry.key, reason: 'clear' });
+    }
     let removed = 0;
     for (const record of [...records.values()]) {
       if (category && record.category !== category) continue;
@@ -235,7 +264,7 @@
   }
 
   window.PStudioResources = Object.freeze({
-    register, get, retain, release, remove, getOrLoad,
+    register, get, retain, release, remove, getOrLoad, invalidatePending,
     setBudget, trim, clear, stats, on,
     version: '1.0.0'
   });
