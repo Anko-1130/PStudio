@@ -22,6 +22,7 @@ FORWARDED_REQUEST_HEADERS = (
     "Cookie",
     "X-CSRF-Token",
     "Origin",
+    "User-Agent",
 )
 FORWARDED_RESPONSE_HEADERS = (
     "Cache-Control",
