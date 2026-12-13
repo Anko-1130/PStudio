@@ -162,6 +162,12 @@ function panel(){
  '<div class="pstudio-account-tabs" role="tablist" aria-label="アカウント操作"><button id="pstudio-account-login-tab" type="button" role="tab" aria-selected="true">ログイン</button><button id="pstudio-account-register-tab" type="button" role="tab" aria-selected="false">新規登録</button></div>'+
  '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証メールを再送</button>'+
  '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="12〜128文字" required><button class="pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
+ '<div class="pstudio-social" aria-label="外部アカウントでログイン">'+
+ '<button type="button" data-pstudio-oauth="google" aria-label="Googleでログイン" title="Google"><b style="color:#4285f4">G</b></button>'+
+ '<button type="button" data-pstudio-oauth="x" aria-label="Xでログイン" title="X"><b>𝕏</b></button>'+
+ '<button type="button" data-pstudio-oauth="github" aria-label="GitHubでログイン" title="GitHub"><b>●</b></button>'+
+ '<button type="button" data-pstudio-oauth="discord" aria-label="Discordでログイン" title="Discord"><b style="color:#7289da">◉</b></button>'+
+ '</div>'+
  '</section>'+
  '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div><div class="pstudio-account-divider"></div><button id="pstudio-cloud-logout" data-pstudio-cloud-action type="button" class="pstudio-account-actions">ログアウト</button></section>'+
  '</div></section>';
