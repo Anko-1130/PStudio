@@ -108,8 +108,14 @@ async function saveCloud(options={}){
   if(typeof asset.data==='string'&&asset.data.startsWith('data:'))delete asset.data;
  }
  const documentData={format:'pstudio-cloud-project',version:1,...snap,assets:snap.assets,cloudAssetKeys:keys,binaryAssets};
+ const syncHash=await hashBlob(new Blob([JSON.stringify(documentData)],{type:'application/json'}));
+ documentData.syncHash=syncHash;
+ if(previous&&previous.revision!==revision){
+  if(previous.document?.syncHash===syncHash){saveLink({projectId:pid,revision:previous.revision,syncHash,savedAt:Date.now(),dirty:false});selectedId=pid;syncPending=false;syncFailureCount=0;if(!silent)status('前回のCloud保存は完了していました。保存状態を照合しました。');try{await refreshProjects();}catch(_){}return true;}
+  throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');
+ }
  const updated=await api('/v1/projects/'+pid,{method:'PUT',json:{document:documentData,revision}});
- saveLink({projectId:pid,revision:updated.revision,savedAt:Date.now(),dirty:false});selectedId=pid;
+ saveLink({projectId:pid,revision:updated.revision,syncHash,savedAt:Date.now(),dirty:false});selectedId=pid;
  const previousKeys=new Set(Object.values(previous?.document?.cloudAssetKeys||{}).map(item=>item?.key).filter(Boolean));
  const nextKeys=new Set(Object.values(keys).map(item=>item.key));
  for(const oldKey of previousKeys){if(!nextKeys.has(oldKey)){try{await api('/v1/projects/'+pid+'/assets/'+oldKey,{method:'DELETE'});}catch(error){console.warn('[PStudio Cloud] Replaced asset cleanup deferred:',error.message||error);}}}
