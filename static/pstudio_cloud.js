@@ -2,7 +2,7 @@
 'use strict';
 const API='/cloud-api';
 const LINK_KEY='pstudio-cloud-link-v1', CHUNK=1500000, MAX_ARCHIVE=64*1024*1024;
-let csrf='', busy=false, selectedId='', currentUser=null;
+let csrf='', busy=false, selectedId='', currentUser=null, oauthTicket='';
 const byId=id=>document.getElementById(id);
 const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const linkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
@@ -17,6 +17,8 @@ async function api(path,options={}){
  if(!response.ok){
   const code=data&&typeof data==='object'?data.error:'';
   const messages={
+   OAUTH_TICKET_INVALID:'登録手続きの有効期限が切れました。外部アカウント認証からやり直してください。',
+   RATE_LIMITED:'試行回数が上限に達しました。時間をおいて再試行してください。',
    EMAIL_PROVIDER_NOT_CONFIGURED:'送信元メールサービスが未設定です。認証メールを送信するには、送信元メール設定が必要です。',
    EMAIL_DELIVERY_FAILED:'認証メールを送信できませんでした。しばらくしてから認証メールを再送してください。',
    EMAIL_QUOTA_EXCEEDED:'本日のメール送信上限に達しました。時間をおいてから再送してください。',
@@ -24,7 +26,7 @@ async function api(path,options={}){
    EMAIL_NOT_VERIFIED:'メールアドレスの認証が完了していません。認証メールをご確認ください。',
    INVALID_EMAIL:'メールアドレスの形式を確認してください。',
    INVALID_JSON:'送信データを読み取れませんでした。ページを再読み込みしてください。',
-   PASSWORD_POLICY:'パスワードは12〜128文字で設定してください。',
+   PASSWORD_POLICY:'パスワードは10〜128文字で設定してください。',
    INVALID_CREDENTIALS:'メールアドレスまたはパスワードが違います。',
    AUTHENTICATION_REQUIRED:'ログインしてください。',
    CSRF_VALIDATION_FAILED:'セキュリティ確認に失敗しました。ページを再読み込みしてやり直してください。',
@@ -203,7 +205,7 @@ function panel(){
  backdrop.addEventListener('click',e=>{if(e.target===backdrop)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!backdrop.hidden)close();});
  const loginTab=byId('pstudio-account-login-tab'),registerTab=byId('pstudio-account-register-tab'),submit=byId('pstudio-cloud-login'),password=byId('pstudio-cloud-password'),resend=byId('pstudio-cloud-resend');
- let mode='login';let oauthTicket='';
+ let mode='login';
  const setMode=next=>{if(oauthTicket)return;mode=next==='register'?'register':'login';const registering=mode==='register';password.minLength=10;password.placeholder='10〜128文字';loginTab.setAttribute('aria-selected',String(!registering));registerTab.setAttribute('aria-selected',String(registering));submit.textContent=registering?'アカウントを作成':'ログイン';password.autocomplete=registering?'new-password':'current-password';resend.hidden=false;const social=backdrop.querySelector('.pstudio-social');if(social)social.setAttribute('aria-label',registering?'外部アカウントで新規登録':'外部アカウントでログイン');backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>{const provider=button.dataset.pstudioOauth,label=({google:'Google',github:'GitHub',x:'X',discord:'Discord'})[provider]||provider;button.setAttribute('aria-label',label+(registering?'で新規登録':'でログイン'));button.title=label+(registering?'で新規登録':'でログイン');});};
  loginTab.addEventListener('click',()=>setMode('login'));registerTab.addEventListener('click',()=>setMode('register'));
  byId('pstudio-cloud-resend').addEventListener('click',()=>run(async()=>{const email=byId('pstudio-cloud-email').value.trim();if(!email)throw new Error('メールアドレスを入力してください。');await api('/v1/auth/resend-verification',{method:'POST',json:{email}});status('認証が必要なアカウントの場合、確認メールを再送しました。受信トレイをご確認ください。');}));
