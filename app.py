@@ -13,6 +13,7 @@ import tempfile
 from functools import wraps
 
 from flask import Flask, request, jsonify, render_template, send_file
+from pstudio_cloud_proxy import register_cloud_proxy
 from pstudio_language_registry import LanguageAdapter, LanguageDescriptor, LanguageRegistry, LanguageRegistryError
 from pstudio_python_adapter import analyze_python_source, compile_python_source
 
@@ -116,6 +117,7 @@ def run_process_bounded(args, *, input_text=None, timeout=30,
     return subprocess.CompletedProcess(args, returncode, stdout_text, stderr_text)
 
 app = Flask(__name__)
+register_cloud_proxy(app)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 @app.after_request
