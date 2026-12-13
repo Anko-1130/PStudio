@@ -17,7 +17,7 @@ async function api(path,options={}){
  if(!response.ok){
   const code=data&&typeof data==='object'?data.error:'';
   const messages={
-   EMAIL_PROVIDER_NOT_CONFIGURED:'メール送信サービスが未設定です。送信元メール設定が必要です。',
+   EMAIL_PROVIDER_NOT_CONFIGURED:'送信元メールサービスが未設定です。認証メールを送信するには、送信元メール設定が必要です。',
    EMAIL_DELIVERY_FAILED:'認証メールを送信できませんでした。',
    EMAIL_NOT_VERIFIED:'メールアドレスの認証が完了していません。',
    PASSWORD_POLICY:'パスワードは12〜128文字で設定してください。',
