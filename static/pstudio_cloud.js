@@ -89,7 +89,9 @@ async function snapshot(){
   const assets=JSON.parse(JSON.stringify(projectAssets)),assetStorageMetadata={};
   for(const asset of assets){if(asset?.kind==='model'){const metadata=await window.PStudioAssetStore?.getMetadata?.(asset.name);if(metadata&&typeof metadata==='object')assetStorageMetadata[asset.name]=metadata;}}
   const language=localStorage.getItem('pstudio-language')||'ja';
-  return {files:JSON.parse(JSON.stringify(projectFiles)),assets,assetStorageMetadata,settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja'},objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
+  const overlays=window.PStudio3D?.getEditorOverlayVisibility?.()||(()=>{try{return JSON.parse(localStorage.getItem('pstudio-scene-overlays')||'null')||{grid:true,axes:false,origin:true};}catch(_){return {grid:true,axes:false,origin:true};}})();
+  const sceneOverlays={grid:overlays.grid!==false,axes:overlays.axes===true,origin:overlays.origin!==false};
+  return {files:JSON.parse(JSON.stringify(projectFiles)),assets,assetStorageMetadata,settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja',sceneOverlays},objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
  }finally{syncSuppressed--;}
 }
 async function saveCloud(options={}){
@@ -159,6 +161,16 @@ async function restoreCloud(pid,options={}){
   syncSuppressed++;
   try{if(typeof window.PStudioSetLanguage==='function'){if(window.PStudioSetLanguage(restoredLanguage)===false)localStorage.setItem('pstudio-language',restoredLanguage);}else localStorage.setItem('pstudio-language',restoredLanguage);}
   catch(languageError){console.warn('[PStudio Cloud] Language preference could not be applied:',languageError);try{localStorage.setItem('pstudio-language',restoredLanguage);}catch(_){}}
+  finally{syncSuppressed--;}
+ }
+ const overlays=doc.settings?.sceneOverlays;
+ if(overlays&&typeof overlays==='object'){
+  syncSuppressed++;
+  try{
+   const values={grid:overlays.grid!==false,axes:overlays.axes===true,origin:overlays.origin!==false};
+   if(typeof window.PStudio3D?.setEditorOverlayVisibility==='function')for(const [key,value] of Object.entries(values))window.PStudio3D.setEditorOverlayVisibility(key,value);
+   else localStorage.setItem('pstudio-scene-overlays',JSON.stringify(values));
+  }catch(overlayError){console.warn('[PStudio Cloud] Editor overlay preferences could not be applied:',overlayError);}
   finally{syncSuppressed--;}
  }
  saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;syncDeletionPaused=false;localStorage.removeItem(SYNC_PAUSE_KEY);
@@ -430,6 +442,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.addEventListener('pstudio-project-persisted',scheduleAutoSync);
 window.addEventListener('pstudio-project-dirty',scheduleAutoSync);
 window.addEventListener('pstudio-language-changed',scheduleAutoSync);
+window.addEventListener('pstudio-quality-state-changed',scheduleAutoSync);
+window.addEventListener('pstudio-scene-overlays-changed',scheduleAutoSync);
+window.addEventListener('pstudio-asset-stored',scheduleAutoSync);
+window.addEventListener('pstudio-asset-removed',scheduleAutoSync);
 document.addEventListener('click',event=>{const purchase=event.target?.closest?.('[data-plan-purchase]');if(!purchase)return;if(!window.PStudioCloud?.requireLogin('プラン購入')){event.preventDefault();event.stopImmediatePropagation();}} ,true);
 window.PStudioCloud={apiOrigin:API,refreshSession,save:()=>run(async()=>{if(syncInFlight)await syncInFlight;await saveCloud();}),refreshProjects:()=>run(refreshProjects),isAuthenticated:()=>!!currentUser,requireLogin(action='この操作'){if(currentUser&&!accountSwitchBlocked)return true;const backdrop=byId('pstudio-account-dialog');if(backdrop)backdrop.hidden=false;byId('pstudio-account-login-tab')?.click();status(String(action)+'にはログインが必要です。ログインまたは新規登録してください。');return false;}};
 })();
