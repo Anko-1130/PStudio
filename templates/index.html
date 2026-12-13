@@ -2218,7 +2218,7 @@ async function deleteProjectAsset(name){
 }
 
 function createProjectFile(type){const isScene=type==='scene',isPython=type==='python';let base=isScene?'scene':isPython?'tool':'script',ext=isScene?'.scene':isPython?'.py':'.ps',i=1,name;do{name=(isScene&&i===1?'new':base+(i===1?'':i))+ext;i++}while(projectFiles[name]);const content=isScene?'':isPython?`def main():\n    print("PStudio Python build tool")\n\nif __name__ == "__main__":\n    main()\n`:`# ${name}\n`;projectFiles[name]={type,content};persistProject();openProjectFile(name);toast('Created '+name)}
-function saveActiveProjectFile(show=false){if(projectFiles[activeProjectFile])projectFiles[activeProjectFile].content=['ps','python'].includes(projectFiles[activeProjectFile].type)?codeEditor.value:serializeScene();persistProject();saveCode(false);if(show)toast('Project saved on this device')}
+function saveActiveProjectFile(show=false){if(projectFiles[activeProjectFile])projectFiles[activeProjectFile].content=['ps','python'].includes(projectFiles[activeProjectFile].type)?codeEditor.value:serializeScene();const persisted=persistProject();saveCode(false);if(show)toast('Project saved on this device');return persisted!==false}
 async function fileAsDataURL(file){
  return await new Promise((resolve,reject)=>{
   const reader=new FileReader();reader.onload=()=>{
