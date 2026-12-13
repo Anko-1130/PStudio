@@ -71,3 +71,11 @@ test('Google and GitHub OAuth actions preserve the selected account mode', () =>
   assert.ok(source.includes("setMode(new URLSearchParams(window.location.search).get('intent'))"));
   assert.ok(source.includes("registering?'で新規登録':'でログイン'"));
 });
+
+
+test('OAuth registration sends the entered email and preserves register intent', () => {
+  assert.ok(source.includes("if(intent==='register'){const email=byId('pstudio-cloud-email').value.trim()"));
+  assert.ok(source.includes("params.set('email',email)"));
+  assert.ok(source.includes("result==='verification_sent'"));
+  assert.ok(source.includes('registration_email_required'));
+});
