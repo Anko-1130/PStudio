@@ -34,7 +34,7 @@ test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () =>
 
 test('OAuth session remains authenticated when project-list refresh fails', () => {
   const start=source.indexOf('async function refreshSession(){');
-  const end=source.indexOf('\\nfunction panel()',start);
+  const end=source.indexOf('\nfunction panel()',start);
   assert.ok(start>=0&&end>start);
   const refresh=source.slice(start,end);
   assert.ok(refresh.indexOf("await api('/v1/auth/me')")<refresh.indexOf('showUser(d.user)'));
