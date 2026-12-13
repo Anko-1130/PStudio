@@ -1772,7 +1772,13 @@ function persistProject(){
   syncEcsSceneMaterials();
   if(projectFiles['main.scene'])projectFiles['main.scene'].content=serializeScene();
   localStorage.setItem(PROJECT_KEY,JSON.stringify({files:projectFiles,assets:projectAssets,objects:sceneObjects,environment:sceneEnvironment,tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile}));
- }catch(e){toast('Project storage is full. Remove large assets and retry.')}
+  window.dispatchEvent(new CustomEvent('pstudio-project-persisted',{detail:{timestamp:Date.now()}}));
+  return true;
+ }catch(e){
+  toast('Project storage is full. Remove large assets and retry.');
+  console.error('[PStudio] Local project persistence failed:',e);
+  return false;
+ }
 }
 
 const PSTUDIO_BACKUP_FORMAT='pstudio-project';
