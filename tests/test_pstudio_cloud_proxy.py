@@ -1,0 +1,108 @@
+import unittest
+from unittest.mock import patch
+
+from flask import Flask
+
+import pstudio_cloud_proxy
+
+
+class FakeHeaders(dict):
+    def __init__(self, *args, cookies=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cookies = cookies or []
+
+    def get_all(self, name):
+        return self.cookies if name.lower() == "set-cookie" else None
+
+
+class FakeUpstreamResponse:
+    def __init__(self, status=200, headers=None, body=b"{}"):
+        self.status = status
+        self.headers = headers or FakeHeaders()
+        self.body = body
+        self.closed = False
+
+    def read(self):
+        return self.body
+
+    def getcode(self):
+        return self.status
+
+    def close(self):
+        self.closed = True
+
+
+class PStudioCloudProxyTests(unittest.TestCase):
+    def setUp(self):
+        self.app = Flask(__name__)
+        self.app.config["TESTING"] = True
+        pstudio_cloud_proxy.register_cloud_proxy(self.app)
+        self.client = self.app.test_client()
+
+    def test_proxies_api_cookie_and_csrf_same_origin(self):
+        upstream = FakeUpstreamResponse(
+            headers=FakeHeaders(
+                {"Content-Type": "application/json"},
+                cookies=["ps_session=opaque; Path=/; HttpOnly; Secure; SameSite=Lax"],
+            )
+        )
+        with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream) as opened:
+            response = self.client.post(
+                "/cloud-api/v1/auth/oauth/exchange?source=account",
+                json={"code": "one-time-code"},
+                headers={
+                    "Origin": "https://pstudio-engine.abrdns.com",
+                    "Cookie": "ps_session=opaque",
+                    "X-CSRF-Token": "csrf-value",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {})
+        self.assertIn("ps_session=opaque", response.headers.get("Set-Cookie", ""))
+        sent = opened.call_args.args[0]
+        self.assertEqual(sent.full_url, pstudio_cloud_proxy.CLOUD_ORIGIN + "/v1/auth/oauth/exchange?source=account")
+        self.assertEqual(sent.get_header("Cookie"), "ps_session=opaque")
+        self.assertEqual(sent.get_header("X-csrf-token"), "csrf-value")
+        self.assertEqual(sent.get_header("Origin"), "https://pstudio-engine.abrdns.com")
+        self.assertTrue(upstream.closed)
+
+    def test_preserves_oauth_redirect_instead_of_following_it(self):
+        upstream = FakeUpstreamResponse(
+            status=302,
+            headers=FakeHeaders({"Location": "https://github.com/login/oauth/authorize"}),
+            body=b"",
+        )
+        with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream):
+            response = self.client.get(
+                "/cloud-api/v1/auth/oauth/github?return_to=https%3A%2F%2Fpstudio-engine.abrdns.com"
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers.get("Location"),
+            "https://github.com/login/oauth/authorize",
+        )
+
+    def test_rejects_unapproved_browser_origin(self):
+        with patch("pstudio_cloud_proxy._open_upstream") as opened:
+            response = self.client.post(
+                "/cloud-api/v1/auth/oauth/exchange",
+                json={"code": "one-time-code"},
+                headers={"Origin": "https://attacker.example"},
+            )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.get_json()["error"], "ORIGIN_NOT_ALLOWED")
+        opened.assert_not_called()
+
+    def test_rejects_paths_outside_versioned_api(self):
+        with patch("pstudio_cloud_proxy._open_upstream") as opened:
+            response = self.client.get("/cloud-api/health")
+
+        self.assertEqual(response.status_code, 404)
+        opened.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
