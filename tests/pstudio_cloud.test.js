@@ -50,7 +50,7 @@ test('cloud client exposes account registration, login, logout and project synch
   ]) assert.ok(source.includes(route), 'missing route ' + route);
   assert.match(source, /async function saveCloud/);
   assert.match(source, /async function restoreCloud/);
-  assert.ok(source.includes('importProjectBackup(file)'));
+  assert.ok(source.includes('importProjectBackup(file,{confirm:!automatic})'));
 });
 
 test('cloud client uses bounded chunked asset transfer and content-addressed keys', () => {
@@ -113,4 +113,14 @@ test('guest editing remains available and purchase actions require a signed-in a
   assert.ok(template.includes('ログインなしでも利用できます。'));
   assert.ok(template.includes('有料プランの購入・契約管理にも、先にログインが必要です。'));
   assert.ok(!template.includes('data-plan-purchase="enabled"'));
+});
+
+test('cloud snapshots preserve account language and binary asset inspection metadata', () => {
+  assert.ok(source.includes("getMetadata?.(asset.name)"));
+  assert.ok(source.includes("settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja'}"));
+  assert.ok(source.includes("doc.assetStorageMetadata?.[asset.name]"));
+  assert.ok(template.includes('window.PStudioSetLanguage = setLanguage'));
+  assert.ok(template.includes("window.dispatchEvent(new CustomEvent('pstudio-language-changed'"));
+  assert.ok(template.includes("normalizeSceneEnvironment(sourceEnvironment)"));
+  assert.ok(template.includes("put(item.name,item.blob,{metadata:item.metadata||undefined})"));
 });
