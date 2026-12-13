@@ -8,7 +8,7 @@ const template = fs.readFileSync('templates/index.html', 'utf8');
 const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v12'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v13'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -210,4 +210,11 @@ test('Cloud sync detects document conflicts and validates document size before u
   assert.ok(create>conflict);
   assert.ok(preflight>=0&&preflight<conflict);
   assert.ok(source.includes("documentBytes=new TextEncoder().encode(JSON.stringify(documentData)).byteLength"));
+});
+
+
+test('email verification UI accepts the same eight ASCII digits as the Cloud API', () => {
+  assert.ok(source.includes("!/^[0-9]{8}$/.test(code)"));
+  assert.ok(!source.includes("/^\\\\d{8}$/"));
+  assert.ok(template.includes('pattern="[0-9]{8}"'));
 });
