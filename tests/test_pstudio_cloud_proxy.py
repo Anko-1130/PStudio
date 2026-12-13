@@ -46,13 +46,13 @@ class PStudioCloudProxyTests(unittest.TestCase):
                 cookies=["ps_session=opaque; Path=/; HttpOnly; Secure; SameSite=Lax"],
             )
         )
+        self.client.set_cookie("ps_session", "opaque")
         with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream) as opened:
             response = self.client.post(
                 "/cloud-api/v1/auth/oauth/exchange?source=account",
                 json={"code": "one-time-code"},
                 headers={
                     "Origin": "https://pstudio-engine.abrdns.com",
-                    "Cookie": "ps_session=opaque",
                     "X-CSRF-Token": "csrf-value",
                 },
             )
