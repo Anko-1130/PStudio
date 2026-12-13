@@ -61,13 +61,14 @@ async function saveCloud(){
  const snap=await snapshot(), saved=linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0;
  if(pid){try{const old=await api('/v1/projects/'+pid);revision=old.revision;}catch(_){pid='';revision=0;}}
  if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
- const keys={}, binaryAssets=[];
+ const keys={}, binaryAssets=[];let totalAssetBytes=0;
  for(const asset of snap.assets){
   if(!asset||typeof asset.name!=='string')continue;
   let blob=null;
   if(asset.kind==='model'){blob=await window.PStudioAssetStore?.get?.(asset.name);if(!blob)throw new Error('モデル「'+asset.name+'」のローカルデータがありません。');}
   else if(typeof asset.data==='string'&&asset.data.startsWith('data:')){const r=await fetch(asset.data);if(!r.ok)throw new Error('画像・音声データを読み取れません。');blob=await r.blob();}
   if(!blob)continue;
+  totalAssetBytes+=blob.size;if(totalAssetBytes>45*1024*1024)throw new Error('このクラウド復元経路ではアセット合計45 MBまでです。ローカルバックアップを保持してください。');
   const key=await hashBlob(blob);await uploadBlob(pid,key,blob);
   keys[asset.name]={key,type:blob.type||asset.mime||'application/octet-stream',size:blob.size,kind:asset.kind};
   if(asset.kind==='model')binaryAssets.push({name:asset.name,key});
