@@ -22,7 +22,16 @@ FORWARDED_REQUEST_HEADERS = (
     "Cookie",
     "X-CSRF-Token",
     "Origin",
+    "Referer",
     "User-Agent",
+    "Accept-Language",
+    "Sec-CH-UA",
+    "Sec-CH-UA-Mobile",
+    "Sec-CH-UA-Platform",
+    "Sec-Fetch-Dest",
+    "Sec-Fetch-Mode",
+    "Sec-Fetch-Site",
+    "Upgrade-Insecure-Requests",
 )
 FORWARDED_RESPONSE_HEADERS = (
     "Cache-Control",
