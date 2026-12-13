@@ -118,6 +118,8 @@ async function saveCloud(options={}){
  const documentData={format:'pstudio-cloud-project',version:1,...snap,assets:snap.assets,cloudAssetKeys:keys,binaryAssets};
  const syncHash=await hashBlob(new Blob([JSON.stringify(documentData)],{type:'application/json'}));
  documentData.syncHash=syncHash;
+ const documentBytes=new TextEncoder().encode(JSON.stringify(documentData)).byteLength;
+ if(documentBytes>1800000)throw new Error('Cloud保存できるプロジェクト情報は1.8 MBまでです。端末内データは保持されています。');
  if(previous&&previous.revision!==revision){
   if(previous.document?.syncHash===syncHash){saveLink({projectId:pid,revision:previous.revision,syncHash,savedAt:Date.now(),dirty:false});selectedId=pid;syncPending=false;syncFailureCount=0;if(!silent)status('前回のCloud保存は完了していました。保存状態を照合しました。');try{await refreshProjects();}catch(_){}return true;}
   throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');
