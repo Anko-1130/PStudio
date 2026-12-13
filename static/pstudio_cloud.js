@@ -2,9 +2,9 @@
 'use strict';
 const API='https://pstudio-cloud.sabu66641.workers.dev';
 const LINK_KEY='pstudio-cloud-link-v1', CHUNK=1500000, MAX_ARCHIVE=64*1024*1024;
-let csrf='', busy=false, selectedId='';
+let csrf='', busy=false, selectedId='', currentUser=null;
 const byId=id=>document.getElementById(id);
-const status=value=>{const n=byId('pstudio-cloud-status');if(n)n.textContent=String(value||'');};
+const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const linkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
 const saveLink=value=>localStorage.setItem(LINK_KEY,JSON.stringify(value));
 async function api(path,options={}){
@@ -17,7 +17,7 @@ async function api(path,options={}){
  if(!response.ok){
   const code=data&&typeof data==='object'?data.error:'';
   const messages={
-   EMAIL_PROVIDER_NOT_CONFIGURED:'メール送信サービスが未設定です。送信元メール設定が必要です。',
+   EMAIL_PROVIDER_NOT_CONFIGURED:'送信元メールサービスが未設定です。認証メールを送信するには、送信元メール設定が必要です。',
    EMAIL_DELIVERY_FAILED:'認証メールを送信できませんでした。',
    EMAIL_NOT_VERIFIED:'メールアドレスの認証が完了していません。',
    PASSWORD_POLICY:'パスワードは12〜128文字で設定してください。',
@@ -107,11 +107,12 @@ async function refreshProjects(){
  selectedId=select.value||'';
 }
 function showUser(user){
+ currentUser=user||null;
  const signed=!!user;
  byId('pstudio-cloud-auth')?.toggleAttribute('hidden',signed);
  byId('pstudio-cloud-workspace')?.toggleAttribute('hidden',!signed);
  const label=byId('pstudio-cloud-user');if(label)label.textContent=signed?user.email:'';
- const trigger=byId('pstudio-account-trigger');if(trigger){trigger.textContent=signed?'アカウント':'ログイン';trigger.setAttribute('aria-label',signed?'アカウントを開く':'ログイン');}
+ const trigger=byId('pstudio-account-trigger');if(trigger){if(signed){const label=String(user.displayName||user.email||'P').trim();trigger.innerHTML=user.avatarUrl?'<img alt="" referrerpolicy="no-referrer">':'<span class="pstudio-avatar-fallback"></span>';const img=trigger.querySelector('img');if(img)img.src=user.avatarUrl;const fallback=trigger.querySelector('.pstudio-avatar-fallback');if(fallback)fallback.textContent=(label[0]||'P').toUpperCase();trigger.title=label;}else{trigger.textContent='ログイン';trigger.title='ログイン';}trigger.setAttribute('aria-label',signed?'アカウントメニューを開く':'ログイン');trigger.setAttribute('aria-haspopup',signed?'menu':'dialog');}
 }
 async function refreshSession(){
  try{const d=await api('/v1/auth/me');csrf=d.csrfToken||'';showUser(d.user);await refreshProjects();}
@@ -137,11 +138,17 @@ function panel(){
  .pstudio-account-dialog input::placeholder{color:#687789}.pstudio-account-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
  .pstudio-account-actions button{min-height:38px;padding:0 13px;border:1px solid #465466;border-radius:8px;background:#293544;color:#edf2f8;font-size:12px;font-weight:650}
  .pstudio-account-actions .primary{border-color:#f1f5f9;background:#e7e9ed;color:#171b22}
- .pstudio-account-primary{width:100%;height:42px!important;margin-top:18px}
+ .pstudio-account-primary{display:flex;width:100%;height:42px;margin-top:18px;align-items:center;justify-content:center;border:1px solid #f4f4f5;border-radius:8px;background:#e8eaed;color:#17191e;font-size:13px;font-weight:750;letter-spacing:.01em;box-shadow:0 1px 2px #0003;transition:background .14s ease,transform .14s ease}
+ .pstudio-account-primary:hover{background:#fff;color:#090b0f}.pstudio-account-primary:active{transform:translateY(1px)}.pstudio-account-primary:disabled{opacity:.62}
+ .pstudio-account-resend{display:block;margin:10px 0 0 auto;padding:2px 0;border:0;background:transparent;color:#b8c4d2;font-size:11px;font-weight:600;text-decoration:underline;text-decoration-color:#657386;text-underline-offset:3px}
+ .pstudio-account-resend:hover{color:#fff}
  .pstudio-account-divider{height:1px;margin:22px 0;background:#35404e}
  .pstudio-account-section-title{margin:0 0 5px;font-size:14px;font-weight:700}.pstudio-account-muted{margin:0;color:#9eacbd;font-size:11px}
  .pstudio-account-user{margin:12px 0;padding:11px 12px;border:1px solid #354354;border-radius:9px;background:#111923;color:#e4ebf3;font-size:12px;overflow-wrap:anywhere}
- .pstudio-account-status{margin-top:16px;padding:10px 12px;border:1px solid #394657;border-radius:8px;background:#111923;color:#cbd5e1;font-size:12px;overflow-wrap:anywhere}
+ .pstudio-social{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:14px}.pstudio-social[hidden],.pstudio-social button[hidden]{display:none!important}.pstudio-social button{height:44px;display:grid;place-items:center;border:1px solid #3b4858;border-radius:9px;background:#141b25;color:#e8edf5;font-size:19px;transition:background .15s,border-color .15s}.pstudio-social button svg{width:21px;height:21px}.pstudio-social button:hover{background:#263241;border-color:#65758a}.pstudio-social button:focus-visible{outline:2px solid #aebed2;outline-offset:2px}.pstudio-social button:disabled{opacity:.45;cursor:not-allowed}
+ .pstudio-account-trigger{width:34px;height:34px;min-width:34px;padding:0!important;border-radius:50%!important;overflow:hidden}.pstudio-account-trigger img{width:100%;height:100%;object-fit:cover;border-radius:50%}.pstudio-account-trigger .pstudio-avatar-fallback{font-size:13px;font-weight:800}
+ .pstudio-account-menu{position:fixed;z-index:10050;min-width:210px;padding:7px;border:1px solid #3b4655;border-radius:12px;background:#171e28;color:#edf2f8;box-shadow:0 16px 45px #0009}.pstudio-account-menu[hidden]{display:none}.pstudio-account-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:7px;background:transparent;color:inherit;text-align:left;font-size:12px}.pstudio-account-menu button:hover{background:#2a3543}.pstudio-account-menu .danger{color:#f1a4a4}.pstudio-account-menu-head{padding:9px 10px 11px;border-bottom:1px solid #35404e;margin-bottom:5px;overflow-wrap:anywhere;font-size:12px;font-weight:650}
+ .pstudio-account-status{margin:0 0 14px;padding:10px 12px;border:1px solid #394657;border-radius:8px;background:#111923;color:#cbd5e1;font-size:12px;overflow-wrap:anywhere}
  .pstudio-account-note{margin:12px 0 0;color:#8f9daf;font-size:11px;line-height:1.6}
  .pstudio-account-dialog [hidden]{display:none!important}
  @media(max-width:520px){.pstudio-account-backdrop{padding:10px;align-items:end}.pstudio-account-dialog{max-height:calc(100dvh - 20px);border-radius:15px 15px 10px 10px}.pstudio-account-head{padding:17px 18px 14px}.pstudio-account-body{padding:18px}.pstudio-account-title{font-size:17px}}
@@ -153,26 +160,37 @@ function panel(){
  backdrop.innerHTML='<section class="pstudio-account-dialog" role="dialog" aria-modal="true" aria-labelledby="pstudio-account-title">'+
  '<header class="pstudio-account-head"><div class="pstudio-account-brand"><div class="pstudio-account-mark" aria-hidden="true">P</div><div><div class="pstudio-account-eyebrow">PSTUDIO</div><h2 class="pstudio-account-title" id="pstudio-account-title">アカウント</h2></div></div><button class="pstudio-account-close" id="pstudio-account-close" type="button" aria-label="閉じる">×</button></header>'+
  '<div class="pstudio-account-body">'+
+ '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite" hidden></div>'+
  '<section id="pstudio-cloud-auth"><p class="pstudio-account-subtitle">PStudioのアカウントでサインインして、プロジェクトを複数の環境で利用できます。</p>'+
  '<div class="pstudio-account-tabs" role="tablist" aria-label="アカウント操作"><button id="pstudio-account-login-tab" type="button" role="tab" aria-selected="true">ログイン</button><button id="pstudio-account-register-tab" type="button" role="tab" aria-selected="false">新規登録</button></div>'+
- '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="12〜128文字" required><button class="pstudio-account-actions primary pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
- '<p class="pstudio-account-note" id="pstudio-account-auth-note">パスワードは12〜128文字です。新規登録にはメール認証が必要です。</p></section>'+
- '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div><div class="pstudio-account-divider"></div><button id="pstudio-cloud-logout" data-pstudio-cloud-action type="button" class="pstudio-account-actions">ログアウト</button></section>'+
- '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite">アカウントサービスに接続しています。</div>'+
- '<p class="pstudio-account-note">クラウド同期はローカル保存を置き換えません。大切なプロジェクトはローカルにもバックアップしてください。</p>'+
+ '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証メールを再送</button>'+
+ '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="12〜128文字" required><button class="pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
+ '<div class="pstudio-social" aria-label="外部アカウントでログイン">'+
+ '<button type="button" data-pstudio-oauth="google" aria-label="Googleでログイン" title="Google"><b style="color:#4285f4">G</b></button>'+
+ '<button type="button" data-pstudio-oauth="x" aria-label="Xでログイン" title="X"><b>𝕏</b></button>'+
+ '<button type="button" data-pstudio-oauth="github" aria-label="GitHubでログイン" title="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.54v-2.08c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15.99 1.7 2.6 1.21 3.23.92.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.12-1.45 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.03.75 2.08v3.09c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg></button>'+
+ '<button type="button" data-pstudio-oauth="discord" aria-label="Discordでログイン" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#7289da" d="M19.7 5.1a18 18 0 0 0-4.4-1.4l-.5 1a16.7 16.7 0 0 0-5.6 0l-.5-1a18 18 0 0 0-4.4 1.4C1.5 9.2.7 13.2 1.1 17.2a18 18 0 0 0 5.4 2.7l1.2-2a11 11 0 0 1-1.9-.9l.5-.4a12.8 12.8 0 0 0 11.4 0l.5.4a11 11 0 0 1-1.9.9l1.2 2a18 18 0 0 0 5.4-2.7c.5-4.7-.8-8.7-3.2-12.1ZM8.8 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></button>'+
+ '</div>'+
+ '</section>'+
+ '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div></section>'+
  '</div></section>';
  document.body.appendChild(backdrop);
- const trigger=document.createElement('button');trigger.type='button';trigger.className='header-action pstudio-account-trigger';trigger.id='pstudio-account-trigger';trigger.textContent='ログイン';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','pstudio-account-dialog');
- trigger.addEventListener('click',()=>{backdrop.hidden=false;refreshSession();});
- document.querySelector('.project-backup-wrap')?.after(trigger);
+ const menu=document.createElement('div');menu.className='pstudio-account-menu';menu.id='pstudio-account-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.innerHTML='<div class="pstudio-account-menu-head" id="pstudio-account-menu-user"></div><button type="button" role="menuitem" id="pstudio-account-menu-settings">アカウント設定</button><button type="button" role="menuitem" class="danger" id="pstudio-account-menu-logout">ログアウト</button>';document.body.appendChild(menu);
+ const trigger=document.createElement('button');trigger.type='button';trigger.className='header-action primary pstudio-account-trigger';trigger.id='pstudio-account-trigger';trigger.textContent='ログイン';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','pstudio-account-dialog');
+ trigger.addEventListener('click',()=>{if(currentUser){const r=trigger.getBoundingClientRect();menu.style.top=Math.min(window.innerHeight-150,r.bottom+8)+'px';menu.style.left=Math.max(8,Math.min(window.innerWidth-220,r.right-210))+'px';byId('pstudio-account-menu-user').textContent=currentUser.displayName||currentUser.email||'PStudio アカウント';menu.hidden=!menu.hidden;}else{backdrop.hidden=false;refreshSession();}});
+ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==trigger)menu.hidden=true;});
+ byId('pstudio-account-menu-settings').addEventListener('click',()=>{menu.hidden=true;backdrop.hidden=false;refreshSession();});
+ byId('pstudio-account-menu-logout').addEventListener('click',()=>run(async()=>{menu.hidden=true;await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
+ document.querySelector('.mobile-menu')?.after(trigger);
  const close=()=>{backdrop.hidden=true;};
  byId('pstudio-account-close').addEventListener('click',close);
  backdrop.addEventListener('click',e=>{if(e.target===backdrop)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!backdrop.hidden)close();});
- const loginTab=byId('pstudio-account-login-tab'),registerTab=byId('pstudio-account-register-tab'),submit=byId('pstudio-cloud-login'),password=byId('pstudio-cloud-password'),note=byId('pstudio-account-auth-note');
+ const loginTab=byId('pstudio-account-login-tab'),registerTab=byId('pstudio-account-register-tab'),submit=byId('pstudio-cloud-login'),password=byId('pstudio-cloud-password'),resend=byId('pstudio-cloud-resend');
  let mode='login';
- const setMode=next=>{mode=next;const registering=mode==='register';loginTab.setAttribute('aria-selected',String(!registering));registerTab.setAttribute('aria-selected',String(registering));submit.textContent=registering?'アカウントを作成':'ログイン';password.autocomplete=registering?'new-password':'current-password';note.textContent=registering?'登録後、メール認証が必要です。送信元メールサービスが未設定の場合、登録は完了しません。':'パスワードは12〜128文字です。';};
+ const setMode=next=>{mode=next;const registering=mode==='register';loginTab.setAttribute('aria-selected',String(!registering));registerTab.setAttribute('aria-selected',String(registering));submit.textContent=registering?'アカウントを作成':'ログイン';password.autocomplete=registering?'new-password':'current-password';resend.hidden=registering;};
  loginTab.addEventListener('click',()=>setMode('login'));registerTab.addEventListener('click',()=>setMode('register'));
+ byId('pstudio-cloud-resend').addEventListener('click',()=>run(async()=>{const email=byId('pstudio-cloud-email').value.trim();if(!email)throw new Error('メールアドレスを入力してください。');await api('/v1/auth/resend-verification',{method:'POST',json:{email}});status('認証が必要なアカウントの場合、確認メールを再送しました。受信トレイをご確認ください。');}));
  byId('pstudio-account-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
   const credentials={email:byId('pstudio-cloud-email').value.trim(),password:password.value};
   if(mode==='register'){
@@ -186,11 +204,14 @@ function panel(){
  byId('pstudio-cloud-save').addEventListener('click',()=>run(saveCloud));
  byId('pstudio-cloud-restore').addEventListener('click',()=>run(async()=>{const id=byId('pstudio-cloud-project-list').value;if(!id)throw new Error('復元するプロジェクトを選択してください。');await restoreCloud(id);}));
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
- byId('pstudio-cloud-logout').addEventListener('click',()=>run(async()=>{await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
+
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
+ backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?return_to='+encodeURIComponent(window.location.origin));}));
+ loadOAuthProviders();
  setMode('login');
 }
-function init(){panel();refreshSession();}
+async function loadOAuthProviders(){const container=document.querySelector('.pstudio-social');if(!container)return;try{const response=await fetch(API+'/v1/auth/providers',{credentials:'omit',cache:'no-store'});if(!response.ok)throw new Error('provider list unavailable');const data=await response.json();const enabled=new Set(Array.isArray(data.providers)?data.providers:[]);container.querySelectorAll('[data-pstudio-oauth]').forEach(button=>{button.hidden=!enabled.has(button.dataset.pstudioOauth);});container.hidden=enabled.size===0;}catch(_){container.hidden=true;}}
+async function init(){panel();await refreshSession();const params=new URLSearchParams(window.location.search);const result=params.get('pstudio_oauth');if(result){if(result==='success')status('外部アカウントでログインしました。');else if(result==='not_configured')status('このログイン方法はまだ設定されていません。');else status('外部アカウントでのログインに失敗しました。もう一度お試しください。');params.delete('pstudio_oauth');params.delete('provider');const query=params.toString();history.replaceState({},document.title,window.location.pathname+(query?'?'+query:'')+window.location.hash);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 window.PStudioCloud={apiOrigin:API,refreshSession,save:()=>run(saveCloud),refreshProjects:()=>run(refreshProjects)};
 })();
