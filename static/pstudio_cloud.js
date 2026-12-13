@@ -60,7 +60,7 @@ async function snapshot(){
 async function saveCloud(){
  const snap=await snapshot(), saved=linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0;
  if(pid){try{const old=await api('/v1/projects/'+pid);revision=old.revision;}catch(_){pid='';revision=0;}}
- if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,...snap,cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
+ if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
  const keys={}, binaryAssets=[];
  for(const asset of snap.assets){
   if(!asset||typeof asset.name!=='string')continue;
