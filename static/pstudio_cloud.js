@@ -234,10 +234,8 @@ async function loadOAuthProviders(){
  catch(_){}
  buttons.forEach(button=>{
   const provider=button.dataset.pstudioOauth,configured=available.includes(provider);
-  const label=({google:'Google',github:'GitHub',x:'X',discord:'Discord'})[provider]||provider;
   button.hidden=!configured;
   button.disabled=!configured;
-  button.title=label+'でログイン';
   button.setAttribute('aria-disabled',String(!configured));
  });
  container.hidden=!buttons.some(button=>!button.hidden);
