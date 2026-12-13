@@ -84,6 +84,22 @@ class PStudioCloudProxyTests(unittest.TestCase):
             "https://github.com/login/oauth/authorize",
         )
 
+    def test_proxies_provider_callback_without_exposing_worker_redirect(self):
+        upstream = FakeUpstreamResponse(
+            status=302,
+            headers=FakeHeaders({"Location": "https://pstudio-engine.abrdns.com/?pstudio_oauth=exchange#pstudio_oauth_code=opaque"}),
+            body=b"",
+        )
+        with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream) as opened:
+            response = self.client.get(
+                "/cloud-api/v1/auth/oauth/github/callback?code=provider-code&state=opaque-state"
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers.get("Location"), "https://pstudio-engine.abrdns.com/?pstudio_oauth=exchange#pstudio_oauth_code=opaque")
+        sent = opened.call_args.args[0]
+        self.assertEqual(sent.full_url, pstudio_cloud_proxy.CLOUD_ORIGIN + "/v1/auth/oauth/github/callback?code=provider-code&state=opaque-state")
+
     def test_rejects_unapproved_browser_origin(self):
         with patch("pstudio_cloud_proxy._open_upstream") as opened:
             response = self.client.post(
