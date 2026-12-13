@@ -6,8 +6,8 @@ const vm = require('node:vm');
 const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
-test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-verified-oauth-register-v4'));
+test('PStudio Cloud client cache key is bumped with account sync changes', () => {
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v5'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -80,4 +80,37 @@ test('OAuth provider buttons reflect configured providers and use correct labels
   assert.ok(source.includes("api('/v1/auth/providers')"));
   for (const provider of ['google','github','x','discord']) assert.ok(source.includes(provider+':'));
   assert.ok(source.includes("button.hidden=!configured"));
+});
+
+test('account cloud save restores the latest project and auto-saves local edits', () => {
+  for (const marker of [
+    "pstudio-project-persisted", "pstudio-project-dirty", "syncAccountOnLogin",
+    "restoreCloud(cloudProjects[0].id", "saveCloud({silent:true})",
+    "dirtyAt:Date.now()", "accountId:currentUser.id"
+  ]) assert.ok(source.includes(marker), 'missing account-sync behavior: ' + marker);
+  assert.ok(template.includes("dispatchEvent(new CustomEvent('pstudio-project-persisted'"));
+  assert.ok(template.includes("dispatchEvent(new CustomEvent('pstudio-project-dirty'"));
+  assert.ok(template.includes("options.confirm!==false"));
+});
+
+test('cloud restore verifies complete chunks and SHA-256 before changing local project state', () => {
+  assert.ok(source.includes("uploadedChunks!==m.chunkCount"));
+  assert.ok(source.includes("hashBlob(blob)!==key"));
+  assert.ok(source.includes("syncSuppressed++"));
+  assert.ok(source.includes("automatic:true"));
+});
+
+test('account data links are scoped to the authenticated user and do not cross-sync after account switching', () => {
+  assert.ok(source.includes("value.accountId===currentUser.id"));
+  assert.ok(source.includes("owner!==currentUser.id"));
+  assert.ok(source.includes("accountSwitchBlocked"));
+  assert.ok(source.includes("localStorage.setItem(OWNER_KEY,currentUser.id)"));
+});
+
+test('guest editing remains available and purchase actions require a signed-in account', () => {
+  assert.ok(source.includes("closest?.('[data-plan-purchase]')"));
+  assert.ok(source.includes("requireLogin(action='この操作')"));
+  assert.ok(template.includes('ログインなしでも利用できます。'));
+  assert.ok(template.includes('有料プランの購入・契約管理にも、先にログインが必要です。'));
+  assert.ok(!template.includes('data-plan-purchase="enabled"'));
 });
