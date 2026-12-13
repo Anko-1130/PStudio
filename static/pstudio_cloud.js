@@ -19,7 +19,6 @@ async function api(path,options={}){
   const messages={
    EMAIL_PROVIDER_NOT_CONFIGURED:'送信元メールサービスが未設定です。認証メールを送信するには、送信元メール設定が必要です。',
    EMAIL_DELIVERY_FAILED:'認証メールを送信できませんでした。',
-   EMAIL_PROVIDER_NOT_CONFIGURED:'認証メールの送信設定が未完了です。',
    ACCOUNT_EXISTS:'この外部アカウントは既に登録されています。ログインに切り替えてください。',
    EMAIL_NOT_VERIFIED:'メールアドレスの認証が完了していません。',
    PASSWORD_POLICY:'パスワードは12〜128文字で設定してください。',
@@ -216,7 +215,7 @@ function panel(){
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
  backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;const intent=mode==='register'?'register':'login';window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?return_to='+encodeURIComponent(window.location.origin)+'&intent='+intent);}));
  loadOAuthProviders();
- setMode('login');
+ setMode(new URLSearchParams(window.location.search).get('intent'));
 }
 function loadOAuthProviders(){
  const container=document.querySelector('.pstudio-social');if(!container)return;
