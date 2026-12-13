@@ -216,7 +216,7 @@ test('Cloud sync detects document conflicts and validates document size before u
 test('email verification UI accepts the same eight ASCII digits as the Cloud API', () => {
   assert.ok(source.includes("!/^[0-9]{8}$/.test(code)"));
   assert.ok(!source.includes("/^\\\\d{8}$/"));
-  assert.ok(template.includes('pattern="[0-9]{8}"'));
+  assert.ok(source.includes('pattern="[0-9]{8}"'));
 });
 
 
