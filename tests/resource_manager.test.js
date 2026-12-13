@@ -124,12 +124,13 @@ test('invalidating an in-flight load rejects stale data and permits a fresh load
 
   assert.equal(api.invalidatePending('asset', 'scene'), true);
   assert.equal(api.stats().pendingCount, 0);
+  await assert.rejects(staleLoad, error => error?.name === 'AbortError');
 
   const freshValue = { version: 'fresh' };
   assert.equal(await api.getOrLoad('asset', 'scene', async () => freshValue), freshValue);
   resolveStale({ version: 'stale' });
+  await Promise.resolve();
 
-  await assert.rejects(staleLoad, error => error?.name === 'AbortError');
   assert.equal(api.get('asset', 'scene'), freshValue);
 });
 
