@@ -25,9 +25,9 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
 
 test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () => {
   assert.ok(source.includes("api('/v1/auth/providers')"));
-  assert.match(source, /button\\.hidden=!configured/);
-  assert.match(source, /button\\.disabled=!configured/);
-  assert.match(source, /container\\.hidden=!buttons\\.some/);
+  assert.ok(source.includes('button.hidden=!configured'));
+  assert.ok(source.includes('button.disabled=!configured'));
+  assert.ok(source.includes('container.hidden=!buttons.some'));
   assert.doesNotMatch(source, /GitHubボタンは表示されていますが、Cloud側で/);
   assert.doesNotMatch(source, /ログイン方法の設定状態を取得できませんでした/);
 });
@@ -61,7 +61,7 @@ test('cloud client uses bounded chunked asset transfer and content-addressed key
 });
 
 test('cloud client does not embed credentials and explains missing email sender setup', () => {
-  assert.doesNotMatch(source, /RESEND_API_KEY\\s*=\\s*['"][^'"]+['"]/);
+  assert.ok(!/RESEND_API_KEY\s*=\s*['"][^'"]+['"]/.test(source));
   assert.match(source, /EMAIL_PROVIDER_NOT_CONFIGURED/);
   assert.match(source, /送信元メールサービスが未設定/);
 });
