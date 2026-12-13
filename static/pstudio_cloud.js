@@ -206,7 +206,7 @@ function panel(){
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
  byId('pstudio-cloud-logout').addEventListener('click',()=>run(async()=>{await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
- backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider));}));
+ backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?return_to='+encodeURIComponent(window.location.origin));}));
  setMode('login');
 }
 function init(){panel();refreshSession();}
