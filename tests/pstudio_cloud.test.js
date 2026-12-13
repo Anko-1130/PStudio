@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-provider-session-fix-v1'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-buttons-visible-v2'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -23,11 +23,12 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
   }
 });
 
-test('OAuth provider buttons remain visible and expose missing configuration', () => {
-  assert.match(source, /const supported=new Set\(\['google','github'\]\)/);
-  assert.match(source, /button\.disabled=supported\.has\(provider\)&&!available/);
-  assert.match(source, /GitHub Client ID \/ Client Secret/);
+test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () => {
+  assert.match(source, /button\.hidden=provider!=='google'&&provider!=='github'/);
+  assert.match(source, /button\.disabled=false/);
   assert.match(source, /container\.hidden=false/);
+  assert.doesNotMatch(source, /GitHubボタンは表示されていますが、Cloud側で/);
+  assert.doesNotMatch(source, /ログイン方法の設定状態を取得できませんでした/);
 });
 
 test('OAuth session remains authenticated when project-list refresh fails', () => {

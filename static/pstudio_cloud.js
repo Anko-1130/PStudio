@@ -216,34 +216,17 @@ function panel(){
  loadOAuthProviders();
  setMode('login');
 }
-async function loadOAuthProviders(){
+function loadOAuthProviders(){
  const container=document.querySelector('.pstudio-social');if(!container)return;
  const buttons=[...container.querySelectorAll('[data-pstudio-oauth]')];
- const supported=new Set(['google','github']);
- const apply=providers=>{
-  const enabled=new Set(providers);
-  buttons.forEach(button=>{
-   const provider=button.dataset.pstudioOauth,available=enabled.has(provider);
-   button.hidden=!supported.has(provider);
-   button.disabled=supported.has(provider)&&!available;
-   button.setAttribute('aria-disabled',String(button.disabled));
-   button.title=available?(provider==='google'?'Googleでログイン':'GitHubでログイン'):(provider==='github'?'GitHubログインはCloud側で未設定です':'GoogleログインはCloud側で未設定です');
-  });
-  container.hidden=false;
-  if(!enabled.has('github'))status('GitHubボタンは表示されていますが、Cloud側でGitHub Client ID / Client Secretが認識されていません。WorkerのSecret名と登録状態を確認する必要があります。');
-  else if(!enabled.has('google'))status('Googleログイン設定がCloud側で認識されていません。');
- };
- try{
-  const response=await fetch(API+'/v1/auth/providers',{credentials:'same-origin',cache:'no-store'});
-  if(!response.ok)throw new Error('provider list unavailable: '+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data.providers))throw new Error('invalid provider list');
-  apply(data.providers);
- }catch(error){
-  console.warn('[PStudio OAuth] Provider discovery failed; showing supported providers for diagnostics.',error);
-  apply(['google','github']);
-  status('ログイン方法の設定状態を取得できませんでした。接続を確認してから再試行してください。');
- }
+ buttons.forEach(button=>{
+  const provider=button.dataset.pstudioOauth;
+  button.hidden=provider!=='google'&&provider!=='github';
+  button.disabled=false;
+  button.removeAttribute('aria-disabled');
+  button.title=provider==='google'?'Googleでログイン':'GitHubでログイン';
+ });
+ container.hidden=false;
 }
 async function init(){panel();const params=new URLSearchParams(window.location.search),result=params.get('pstudio_oauth');let fragment=new URLSearchParams(window.location.hash.replace(/^#/,'')),exchangeCode=fragment.get('pstudio_oauth_code'),exchangeError='',exchangeSucceeded=false;if(exchangeCode){fragment.delete('pstudio_oauth_code');const remaining=fragment.toString();history.replaceState({},document.title,window.location.pathname+window.location.search+(remaining?'#'+remaining:''));try{await api('/v1/auth/oauth/exchange',{method:'POST',json:{code:exchangeCode}});exchangeSucceeded=true;}catch(error){exchangeError=error.message||'セッションの受け渡しに失敗しました。';}}const sessionReady=await refreshSession();if(result||exchangeCode){const backdrop=byId('pstudio-account-dialog');if(backdrop)backdrop.hidden=false;const error=params.get('oauth_error')||'';const messages={invalid_state:'認証状態を確認できませんでした。ログインを最初からやり直してください。',provider_denied:'プロバイダー側でログインがキャンセルされました。',token_exchange_failed:'認証コードをトークンに交換できませんでした。OAuth設定を確認してください。',client_credentials_invalid:'OAuth Client IDまたはClient Secretが拒否されました。Cloudflare Workerの登録値を確認してください。',redirect_uri_mismatch:'OAuth Callback URLが一致しません。プロバイダー側とCloudflare WorkerのURLを照合してください。',authorization_code_invalid:'認証コードが無効または期限切れです。ログインを最初からやり直してください。',provider_rejected:'プロバイダーがトークン交換を拒否しました。OAuthアプリ設定を確認してください。',profile_failed:'プロバイダーからアカウント情報を取得できませんでした。必要な権限を確認してください。',database_error:'アカウント情報の保存に失敗しました。時間をおいて再試行してください。'};if(exchangeSucceeded&&sessionReady)status('外部アカウントでログインしました。');else if(exchangeError)status('外部ログイン後のセッション確立に失敗しました。'+exchangeError);else if(result==='exchange')status('ログイン引き継ぎコードを確認できません。最初からやり直してください。');else if(result==='success')status(sessionReady?'外部アカウントでログインしました。':'ログインセッションを確認できません。もう一度ログインしてください。');else if(result==='not_configured')status('このログイン方法はまだ設定されていません。');else status(messages[error]||('外部アカウントでのログインに失敗しました。原因コード: '+(error||'unknown')));params.delete('pstudio_oauth');params.delete('provider');params.delete('oauth_error');const query=params.toString();history.replaceState({},document.title,window.location.pathname+(query?'?'+query:'')+window.location.hash);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
