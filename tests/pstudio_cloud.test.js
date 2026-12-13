@@ -4,12 +4,23 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
+const template = fs.readFileSync('templates/index.html', 'utf8');
 
-test('PStudio Cloud client parses and targets the deployed API origin', () => {
+test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-cloud-same-origin-oauth-v2'));
+});
+
+test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
   assert.doesNotThrow(() => new vm.Script(source, { filename: 'pstudio_cloud.js' }));
-  assert.match(source, /https:\/\/pstudio-cloud\.sabu66641\.workers\.dev/);
+  assert.ok(source.includes("const API='/cloud-api'"));
+  assert.ok(!source.includes('https://pstudio-cloud.sabu66641.workers.dev'));
   assert.match(source, /credentials:'include'/);
   assert.match(source, /X-CSRF-Token/);
+  assert.ok(source.includes('/v1/auth/oauth/exchange'));
+  assert.ok(source.includes('pstudio_oauth_code'));
+  for (const code of ['client_credentials_invalid','redirect_uri_mismatch','authorization_code_invalid','provider_rejected']) {
+    assert.ok(source.includes(code), 'missing OAuth diagnostic ' + code);
+  }
 });
 
 test('cloud client exposes account registration, login, logout and project synchronization', () => {
