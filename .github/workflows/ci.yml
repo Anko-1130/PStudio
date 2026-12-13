@@ -77,6 +77,8 @@ jobs:
         run: node --check static/pstudio_3d_engine.js
       - name: Check PS runtime syntax
         run: node --check static/pstudio_engine.js
+      - name: Check Cloud account and email verification UI syntax
+        run: node --check static/pstudio_cloud.js
       - name: Check pricing localization module syntax
         run: node --check static/pstudio_pricing.mjs
 
