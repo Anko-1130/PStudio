@@ -8,7 +8,7 @@ const template = fs.readFileSync('templates/index.html', 'utf8');
 const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v9'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v10'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -174,4 +174,20 @@ test('Cloud autosync observes binary asset and editor overlay preference changes
   assert.ok(source.includes("getEditorOverlayVisibility?.()"));
   assert.ok(source.includes("doc.settings?.sceneOverlays"));
   assert.ok(template3d.includes("dispatchEvent(new CustomEvent('pstudio-scene-overlays-changed'"));
+});
+
+test('first-login restore validates generated scene file against the full project state', () => {
+  assert.ok(source.includes("const sceneContent=String(files['main.scene']?.content||'')"));
+  assert.ok(source.includes("const expectedScene={width:960,height:540,objects,environment:data.environment||{}}"));
+  assert.ok(source.includes('JSON.stringify(sceneDocument)!==JSON.stringify(expectedScene)'));
+  assert.ok(source.includes('if(!Array.isArray(data.assets)||!Array.isArray(data.objects)||!Array.isArray(data.tileMaps))return true'));
+});
+
+test('local edits remain marked dirty even if initial Cloud synchronization is unavailable', () => {
+  const start=source.indexOf('function scheduleAutoSync(){');
+  const end=source.indexOf('\nasync function flushAutoSync',start);
+  const block=source.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.ok(block.indexOf('syncPending=true')<block.indexOf('if(!accountSyncReady)return'));
+  assert.ok(block.includes("saveLink({...saved,dirty:true,dirtyAt:Date.now()})"));
 });
