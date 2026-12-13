@@ -95,7 +95,8 @@ async function restoreCloud(pid){
  const file=new File([JSON.stringify(archive)],'PStudio-Cloud-Restore.pstudio',{type:'application/vnd.pstudio.project+json'});
  if(file.size>MAX_ARCHIVE)throw new Error('復元データが64 MBを超えています。');
  if(typeof importProjectBackup!=='function')throw new Error('PStudioの復元機能が見つかりません。');
- await importProjectBackup(file);
+ const restored=await importProjectBackup(file);
+ if(restored!==true)throw new Error('復元はキャンセルされたか、失敗しました。ローカルデータは変更されていません。');
  saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now()});status('クラウドプロジェクトを読み込みました。');
 }
 async function refreshProjects(){
