@@ -703,3 +703,10 @@ test('project backup normalization preserves valid time, weather, wind and trans
   assert.match(helper,/windTransitionSeconds,\.05,60,1\.6/);
   assert.doesNotMatch(helper,/timeOfDay:presetTime/);
 });
+
+test('scene environment normalization preserves custom time and time scale within safe bounds',()=>{
+  assert.match(html,/timeOfDay:clamp\(source\.timeOfDay,0,24,presetTime\)/);
+  assert.match(html,/timeScale:clamp\(source\.timeScale,0,100,0\)/);
+  assert.match(html,/timeOfDay:name==='dusk'\?19:name==='night'\?23:12/);
+  assert.match(html,/timeOfDay:23\.25/);
+});
