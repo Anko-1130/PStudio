@@ -117,7 +117,7 @@ test('guest editing remains available and purchase actions require a signed-in a
 
 test('cloud snapshots preserve account language and binary asset inspection metadata', () => {
   assert.ok(source.includes("getMetadata?.(asset.name)"));
-  assert.ok(source.includes("settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja'}"));
+  assert.ok(source.includes("settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja',sceneOverlays}"));
   assert.ok(source.includes("doc.assetStorageMetadata?.[asset.name]"));
   assert.ok(template.includes('window.PStudioSetLanguage = setLanguage'));
   assert.ok(template.includes("window.dispatchEvent(new CustomEvent('pstudio-language-changed'"));
@@ -164,4 +164,13 @@ test('manual restore, deletion and logout wait for active synchronization safely
   assert.ok(source.includes("await deleteCloudProject();"));
   assert.ok(source.includes("saveActiveProjectFile(false)===false"));
   assert.ok(source.includes("次回ログイン時にCloud同期を再開します。"));
+});
+
+test('Cloud autosync observes binary asset and editor overlay preference changes', () => {
+  for (const event of ['pstudio-asset-stored','pstudio-asset-removed','pstudio-scene-overlays-changed','pstudio-quality-state-changed']) {
+    assert.ok(source.includes("window.addEventListener('" + event + "',scheduleAutoSync)"), 'missing autosync event: ' + event);
+  }
+  assert.ok(source.includes("getEditorOverlayVisibility?.()"));
+  assert.ok(source.includes("doc.settings?.sceneOverlays"));
+  assert.ok(template3d.includes("dispatchEvent(new CustomEvent('pstudio-scene-overlays-changed'"));
 });
