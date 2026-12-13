@@ -28,7 +28,7 @@ async function api(path,options={}){
    INVALID_OR_EXPIRED_CODE:'認証コードが正しくないか、有効期限が切れています。再送して新しいコードを入力してください.',
    ALREADY_VERIFIED:'このメールアドレスは既に確認済みです。ログインしてください.',
    ACCOUNT_EXISTS:'このメールアドレスは既に登録されています。ログインに切り替えてください。',
-   EMAIL_NOT_VERIFIED:'メールアドレスの認証が完了していません。認証メールをご確認ください。',
+   EMAIL_NOT_VERIFIED:'メールアドレスの確認がまだ完了していません。認証コードを再送して入力してください。',
    INVALID_EMAIL:'メールアドレスの形式を確認してください。',
    INVALID_JSON:'送信データを読み取れませんでした。ページを再読み込みしてください。',
    PASSWORD_POLICY:'パスワードは10〜128文字で設定してください。',
@@ -39,7 +39,7 @@ async function api(path,options={}){
    REGISTER_ACCOUNT_CHECK:'アカウント情報を確認できませんでした。時間をおいて再試行してください。',
    REGISTER_PASSWORD_HASH:'パスワードの処理に失敗しました。時間をおいて再試行してください。',
    REGISTER_DATABASE_WRITE:'アカウント情報を保存できませんでした。時間をおいて再試行してください。',
-   REGISTER_EMAIL_SEND:'認証メールを送信できませんでした。認証メールを再送してください。',
+   REGISTER_EMAIL_SEND:'認証コードを送信できませんでした。時間をおいて再送してください。',
    REVISION_CONFLICT:'クラウド側で更新されています。先に最新データを読み込んでください。',
    PROJECT_DOCUMENT_TOO_LARGE:'プロジェクト情報が大きすぎます。画像・音声を整理してください。',
    CLOUD_STORAGE_LIMIT:'Cloudアカウント全体の暫定保存上限180 MBに達しました。不要なCloudプロジェクトを削除してください。端末内データは保持されています。',
@@ -420,7 +420,7 @@ function panel(){
  '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite" hidden></div>'+
  '<section id="pstudio-cloud-auth"><p class="pstudio-account-subtitle">ログインなしでも開発できます。ゲストデータはこの端末に保存され、別端末では復元できません。ログインまたは新規登録すると、プロジェクトをCloudに自動保存して別端末から復元できます。</p>'+
  '<div class="pstudio-account-tabs" id="pstudio-account-tabs" role="tablist" aria-label="アカウント操作"><button id="pstudio-account-login-tab" type="button" role="tab" aria-selected="true">ログイン</button><button id="pstudio-account-register-tab" type="button" role="tab" aria-selected="false">新規登録</button></div>'+
- '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証メールを再送</button>'+
+ '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証コードを再送</button>'+
  '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="10〜128文字" required><button class="pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
  '<div class="pstudio-social" aria-label="外部アカウントでログイン">'+
  '<button type="button" data-pstudio-oauth="google" aria-label="Googleでログイン" title="Google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v2.77h3.87c2.27-2.09 3.57-5.17 3.57-8.41Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.87-3c-1.07.72-2.44 1.15-4.08 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.09A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.27a12 12 0 0 0 0 10.76l4-3.09Z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.81l3.44-3.44A11.52 11.52 0 0 0 12 0 12 12 0 0 0 1.27 6.62l4 3.09C6.22 6.86 8.87 4.75 12 4.75Z"/></svg></button>'+
