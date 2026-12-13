@@ -1,12 +1,15 @@
 (() => {
 'use strict';
 const API='/cloud-api';
-const LINK_KEY='pstudio-cloud-link-v1', CHUNK=1500000, MAX_ARCHIVE=64*1024*1024;
+const LINK_KEY='pstudio-cloud-link-v1', OWNER_KEY='pstudio-cloud-owner-v1', LOCAL_PROJECT_KEY='pstudio-project-v2';
+const CHUNK=1500000, MAX_ARCHIVE=64*1024*1024, SYNC_DEBOUNCE_MS=1800;
 let csrf='', busy=false, selectedId='', currentUser=null, oauthTicket='';
+let cloudProjects=[], syncTimer=0, syncInFlight=null, syncPending=false, syncSuppressed=0, syncFailureCount=0, accountSyncReady=false, accountSwitchBlocked=false;
 const byId=id=>document.getElementById(id);
 const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
-const linkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
-const saveLink=value=>localStorage.setItem(LINK_KEY,JSON.stringify(value));
+const rawLinkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
+const linkState=()=>{const value=rawLinkState();return currentUser&&value.accountId===currentUser.id?value:{};};
+const saveLink=value=>{if(!currentUser)throw new Error('ログイン状態を確認できません。');const next={...value,accountId:currentUser.id};localStorage.setItem(LINK_KEY,JSON.stringify(next));localStorage.setItem(OWNER_KEY,currentUser.id);};
 async function api(path,options={}){
  const headers=new Headers(options.headers||{});
  if(options.json!==undefined){headers.set('Content-Type','application/json');options.body=JSON.stringify(options.json);delete options.json;}
@@ -48,39 +51,57 @@ async function run(fn){if(busy)return;setBusy(true);status('処理中...');try{a
 const base64=buffer=>{const b=new Uint8Array(buffer);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,Math.min(i+32768,b.length)));return btoa(s);};
 async function hashBlob(blob){const h=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());return 'a'+[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function uploadBlob(pid,key,blob){
- if(!(blob instanceof Blob)||blob.size<1||blob.size>50*1024*1024)throw new Error('アセットは1バイト以上50 MB以下にしてください。');
+ if(!(blob instanceof Blob)||blob.size<1||blob.size>50*1024*1024)throw new Error('クラウド保存できるアセットは1バイト以上50 MB以下です。端末内の元データは保持されています。');
  const path='/v1/projects/'+pid+'/assets/'+key, count=Math.ceil(blob.size/CHUNK);
- let manifest=null;try{manifest=await api(path);}catch(_){}
- if(!manifest||manifest.complete!==true||manifest.size!==blob.size){
-  await api(path,{method:'PUT',json:{size:blob.size,chunkCount:count,contentType:blob.type||'application/octet-stream'}});
-  for(let i=0;i<count;i++)await api(path+'/'+i,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob.slice(i*CHUNK,Math.min(blob.size,(i+1)*CHUNK))});
- }
+ let manifest=null;
+ try{manifest=await api(path);}
+ catch(error){if(!String(error.message||error).includes('ASSET_NOT_FOUND'))throw error;}
+ if(manifest?.complete===true&&manifest.size===blob.size)return;
+ await api(path,{method:'PUT',json:{size:blob.size,chunkCount:count,contentType:blob.type||'application/octet-stream'}});
+ for(let i=0;i<count;i++)await api(path+'/'+i,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob.slice(i*CHUNK,Math.min(blob.size,(i+1)*CHUNK))});
+ const verified=await api(path);
+ if(verified.complete!==true||verified.size!==blob.size||verified.uploadedChunks!==count)throw new Error('アセットのアップロード完了を確認できませんでした。端末内の元データは保持されています。');
 }
 async function downloadBlob(pid,key){
  const path='/v1/projects/'+pid+'/assets/'+key, m=await api(path);
- if(!m.complete||m.uploadedChunks!==m.chunkCount)throw new Error('アップロード未完了のアセットがあります。');
- const parts=[];
- for(let i=0;i<m.chunkCount;i++){const r=await fetch(API+path+'/'+i,{credentials:'include',cache:'no-store'});if(!r.ok)throw new Error('アセット取得失敗: '+r.status);parts.push(await r.arrayBuffer());}
- return new Blob(parts,{type:m.contentType||'application/octet-stream'});
+ if(!m.complete||m.uploadedChunks!==m.chunkCount||!Number.isSafeInteger(m.size)||m.size<1||m.size>50*1024*1024||m.chunkCount!==Math.ceil(m.size/CHUNK))throw new Error('アセットの保存状態が不完全、または不正です。復元を中止しました。');
+ const parts=[];let received=0;
+ for(let i=0;i<m.chunkCount;i++){
+  const r=await fetch(API+path+'/'+i,{credentials:'include',cache:'no-store'});
+  if(!r.ok)throw new Error('アセット取得失敗: '+r.status);
+  const part=await r.arrayBuffer(),expected=i===m.chunkCount-1?m.size-i*CHUNK:CHUNK;
+  if(part.byteLength!==expected)throw new Error('アセットの一部が欠落または破損しています。復元を中止しました。');
+  received+=part.byteLength;parts.push(part);
+ }
+ if(received!==m.size)throw new Error('アセットの総サイズが一致しません。復元を中止しました。');
+ const blob=new Blob(parts,{type:m.contentType||'application/octet-stream'});
+ if(await hashBlob(blob)!==key)throw new Error('アセットのSHA-256検証に失敗しました。破損を防ぐため復元しませんでした。');
+ return blob;
 }
 async function snapshot(){
  if(window.PStudioEngine?.isRunning?.())throw new Error('Playを停止してから同期してください。');
- if(typeof saveActiveProjectFile==='function')saveActiveProjectFile(false);
- if(typeof persistProject==='function')persistProject();
- return {files:JSON.parse(JSON.stringify(projectFiles)),assets:JSON.parse(JSON.stringify(projectAssets)),objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
+ syncSuppressed++;
+ try{
+  if(typeof saveActiveProjectFile==='function')saveActiveProjectFile(false);
+  else if(typeof persistProject==='function'&&persistProject()===false)throw new Error('端末内への保存に失敗したため、Cloud同期を中止しました。');
+  return {files:JSON.parse(JSON.stringify(projectFiles)),assets:JSON.parse(JSON.stringify(projectAssets)),objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
+ }finally{syncSuppressed--;}
 }
-async function saveCloud(){
- const snap=await snapshot(), saved=linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0;
- if(pid){try{const old=await api('/v1/projects/'+pid);if(old.revision!==revision)throw new Error('クラウド側で別の更新が検出されました。先に最新プロジェクトを復元してください。');}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;}else throw e;}}
+async function saveCloud(options={}){
+ const silent=options.silent===true,forceNew=options.forceNew===true;
+ if(!currentUser)throw new Error('Cloudへの保存にはログインが必要です。通常のエディタ機能はそのまま利用できます。');
+ if(accountSwitchBlocked)throw new Error('端末内データの所有アカウントが異なるため、自動保存を停止しています。先にローカルバックアップを作成してください。');
+ const snap=await snapshot(), saved=forceNew?{}:linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0, previous=null;
+ if(pid){try{previous=await api('/v1/projects/'+pid);if(previous.revision!==revision)throw new Error('REVISION_CONFLICT');}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;previous=null;}else if(String(e.message||e).includes('REVISION_CONFLICT'))throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');else throw e;}}
  if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
  const keys={}, binaryAssets=[];let totalAssetBytes=0;
  for(const asset of snap.assets){
-  if(!asset||typeof asset.name!=='string')continue;
+  if(!asset||typeof asset.name!=='string')throw new Error('アセット情報に不正な項目があります。同期を中止しました。');
   let blob=null;
-  if(asset.kind==='model'){blob=await window.PStudioAssetStore?.get?.(asset.name);if(!blob)throw new Error('モデル「'+asset.name+'」のローカルデータがありません。');}
+  if(asset.kind==='model'){blob=await window.PStudioAssetStore?.get?.(asset.name);if(!blob)throw new Error('モデル「'+asset.name+'」の端末内データがありません。元データを削除せず同期を中止しました。');}
   else if(typeof asset.data==='string'&&asset.data.startsWith('data:')){const r=await fetch(asset.data);if(!r.ok)throw new Error('画像・音声データを読み取れません。');blob=await r.blob();}
   if(!blob)continue;
-  totalAssetBytes+=blob.size;if(totalAssetBytes>45*1024*1024)throw new Error('このクラウド復元経路ではアセット合計45 MBまでです。ローカルバックアップを保持してください。');
+  totalAssetBytes+=blob.size;if(totalAssetBytes>45*1024*1024)throw new Error('現在のCloud保存上限はプロジェクト内アセット合計45 MBです。端末内データは保持され、Cloud側は更新していません。');
   const key=await hashBlob(blob);await uploadBlob(pid,key,blob);
   keys[asset.name]={key,type:blob.type||asset.mime||'application/octet-stream',size:blob.size,kind:asset.kind};
   if(asset.kind==='model')binaryAssets.push({name:asset.name,key});
@@ -88,13 +109,22 @@ async function saveCloud(){
  }
  const documentData={format:'pstudio-cloud-project',version:1,...snap,assets:snap.assets,cloudAssetKeys:keys,binaryAssets};
  const updated=await api('/v1/projects/'+pid,{method:'PUT',json:{document:documentData,revision}});
- saveLink({projectId:pid,revision:updated.revision,savedAt:Date.now()});selectedId=pid;
- status('クラウドに保存しました。');await refreshProjects();
+ saveLink({projectId:pid,revision:updated.revision,savedAt:Date.now(),dirty:false});selectedId=pid;
+ const previousKeys=new Set(Object.values(previous?.document?.cloudAssetKeys||{}).map(item=>item?.key).filter(Boolean));
+ const nextKeys=new Set(Object.values(keys).map(item=>item.key));
+ for(const oldKey of previousKeys){if(!nextKeys.has(oldKey)){try{await api('/v1/projects/'+pid+'/assets/'+oldKey,{method:'DELETE'});}catch(error){console.warn('[PStudio Cloud] Replaced asset cleanup deferred:',error.message||error);}}}
+ syncPending=false;syncFailureCount=0;
+ if(!silent)status('クラウドに保存しました。');
+ try{await refreshProjects();}catch(error){if(!silent)status('データはCloudに保存されましたが、プロジェクト一覧の更新に失敗しました。'+(error.message||''));}
+ return true;
 }
-async function restoreCloud(pid){
+async function restoreCloud(pid,options={}){
+ const silent=options.silent===true,automatic=options.automatic===true;
+ if(!currentUser)throw new Error('Cloudデータの復元にはログインが必要です。');
+ if(accountSwitchBlocked)throw new Error('端末内データの所有アカウントが異なります。データ保護のため、現在のアカウントへの切り替え復元を停止しています。');
  if(window.PStudioEngine?.isRunning?.())throw new Error('Playを停止してから復元してください。');
  const result=await api('/v1/projects/'+pid), doc=result.document;
- if(!doc||doc.format!=='pstudio-cloud-project'||doc.version!==1)throw new Error('未対応のクラウドプロジェクト形式です。');
+ if(!doc||doc.format!=='pstudio-cloud-project'||doc.version!==1||!doc.files||!Array.isArray(doc.assets)||!Array.isArray(doc.objects)||!doc.environment||!Number.isInteger(result.revision))throw new Error('Cloudプロジェクトの構造またはバージョンが不正です。復元を中止しました。');
  const assets=JSON.parse(JSON.stringify(doc.assets||[])), binaryAssets=[];
  for(const asset of assets){
   const remote=doc.cloudAssetKeys?.[asset.name];if(!remote?.key)continue;
@@ -105,35 +135,136 @@ async function restoreCloud(pid){
  }
  const archive={format:'pstudio-project',version:1,createdAt:new Date().toISOString(),project:{files:doc.files,assets,objects:doc.objects,environment:doc.environment,tileMaps:doc.tileMaps||[],active:doc.active},binaryAssets};
  const file=new File([JSON.stringify(archive)],'PStudio-Cloud-Restore.pstudio',{type:'application/vnd.pstudio.project+json'});
- if(file.size>MAX_ARCHIVE)throw new Error('復元データが64 MBを超えています。');
+ if(file.size>MAX_ARCHIVE)throw new Error('復元データが64 MBを超えています。端末内データを置き換えずに中止しました。');
  if(typeof importProjectBackup!=='function')throw new Error('PStudioの復元機能が見つかりません。');
- const restored=await importProjectBackup(file);
- if(restored!==true)throw new Error('復元はキャンセルされたか、失敗しました。ローカルデータは変更されていません。');
- saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now()});status('クラウドプロジェクトを読み込みました。');
+ syncSuppressed++;
+ let restored=false;
+ try{restored=await importProjectBackup(file,{confirm:!automatic});}
+ finally{syncSuppressed--;}
+ if(restored!==true)throw new Error('復元はキャンセルされたか、失敗しました。端末内データを保持しています。');
+ saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;
+ if(!silent)status('Cloudプロジェクトを復元しました。');
+ return true;
 }
 async function refreshProjects(){
- const data=await api('/v1/projects'), select=byId('pstudio-cloud-project-list');if(!select)return;
+ const data=await api('/v1/projects');cloudProjects=Array.isArray(data.projects)?data.projects:[];
+ const select=byId('pstudio-cloud-project-list');if(!select)return;
  const preferred=selectedId||linkState().projectId||'';select.replaceChildren();
- for(const p of data.projects||[]){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+'（'+new Date(p.updated_at*1000).toLocaleString()+'）';select.appendChild(o);}
+ for(const p of cloudProjects){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+'（'+new Date(p.updated_at*1000).toLocaleString()+'）';select.appendChild(o);}
  if(preferred&&[...select.options].some(o=>o.value===preferred))select.value=preferred;
  selectedId=select.value||'';
 }
 function showUser(user){
+ const previousId=currentUser?.id||'';
  currentUser=user||null;
+ if(previousId!==(currentUser?.id||'')){
+  accountSyncReady=false;syncPending=false;clearTimeout(syncTimer);syncTimer=0;syncFailureCount=0;
+ }
+ if(!currentUser){clearTimeout(syncTimer);syncTimer=0;syncPending=false;}
  const signed=!!user;
  byId('pstudio-cloud-auth')?.toggleAttribute('hidden',signed);
  byId('pstudio-cloud-workspace')?.toggleAttribute('hidden',!signed);
  const label=byId('pstudio-cloud-user');if(label)label.textContent=signed?user.email:'';
  const trigger=byId('pstudio-account-trigger');if(trigger){trigger.classList.toggle('is-authenticated',signed);if(signed){const label=String(user.displayName||user.email||'P').trim();trigger.innerHTML=user.avatarUrl?'<img alt="" referrerpolicy="no-referrer">':'<span class="pstudio-avatar-fallback"></span>';const img=trigger.querySelector('img');if(img)img.src=user.avatarUrl;const fallback=trigger.querySelector('.pstudio-avatar-fallback');if(fallback)fallback.textContent=(label[0]||'P').toUpperCase();trigger.title=label;}else{trigger.textContent='ログイン';trigger.title='ログイン';}trigger.setAttribute('aria-label',signed?'アカウントメニューを開く':'ログイン');trigger.setAttribute('aria-haspopup',signed?'menu':'dialog');}
 }
+
+function localProjectHasUserContent(){
+ let data=null;try{data=JSON.parse(localStorage.getItem(LOCAL_PROJECT_KEY)||'null');}catch(_){return true;}
+ if(!data||typeof data!=='object')return false;
+ if((data.assets||[]).length||(data.tileMaps||[]).length)return true;
+ const defaultFiles={
+  'main.ps':'ps "Hello, PStudio"\\n',
+  'player.ps':'x = 160\\ny = 210\\ndraw_rect(x, y, 64, 64)\\n',
+  'enemy.ps':'x = 620\\ny = 210\\ndraw_circle(x, y, 28)\\n',
+  'main.scene':''
+ };
+ const files=data.files&&typeof data.files==='object'?data.files:{};
+ if(Object.keys(files).some(name=>!Object.prototype.hasOwnProperty.call(defaultFiles,name)))return true;
+ for(const [name,content] of Object.entries(defaultFiles))if(String(files[name]?.content??'')!==content)return true;
+ if(data.active&&data.active!=='main.ps')return true;
+ const objects=Array.isArray(data.objects)?data.objects:[];
+ const defaults=[['player','Player',160,210,0,0,0,64,64,'player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,56,56,'enemy.ps','#a1a1aa','circle']];
+ const projection=objects.map(o=>[o.id,o.name,o.x,o.y,o.z||0,o.rotationX||0,o.rotationY||0,o.rotationZ||0,o.w,o.h,o.script||'',o.color||'',o.shape||'']);
+ if(JSON.stringify(projection)!==JSON.stringify(defaults))return true;
+ const env=data.environment||{};
+ if((env.preset||'day')!=='day'||(env.weather||'clear')!=='clear'||Number(env.weatherIntensity||0)!==0)return true;
+ return false;
+}
+async function prepareAccountState(){
+ if(!currentUser)return false;
+ const owner=localStorage.getItem(OWNER_KEY)||'',saved=rawLinkState();
+ if(owner&&owner!==currentUser.id){accountSwitchBlocked=true;status('この端末には別のアカウントのローカルデータがあります。誤同期を防ぐためCloudの自動保存・自動復元を停止しました。ローカルデータは削除していません。');return false;}
+ if(saved.projectId&&saved.accountId&&saved.accountId!==currentUser.id){accountSwitchBlocked=true;status('Cloudリンクの所有アカウントが現在のログインと一致しません。データ保護のため同期を停止しました。');return false;}
+ if(saved.projectId&&!saved.accountId){
+  try{await api('/v1/projects/'+saved.projectId);saveLink({...saved,dirty:!!saved.dirty});}
+  catch(error){if(String(error.message||error).includes('PROJECT_NOT_FOUND')){accountSwitchBlocked=true;status('以前のCloudリンクの所有者を確認できません。データの混在を防ぐため同期を停止しました。ローカルデータは保持しています。');return false;}throw error;}
+ }else if(!owner){localStorage.setItem(OWNER_KEY,currentUser.id);}
+ accountSwitchBlocked=false;return true;
+}
+function scheduleAutoSync(){
+ if(syncSuppressed||!currentUser||!accountSyncReady||accountSwitchBlocked)return;
+ syncPending=true;
+ const saved=linkState();saveLink({...saved,dirty:true,dirtyAt:Date.now()});
+ clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),SYNC_DEBOUNCE_MS);
+}
+async function flushAutoSync(){
+ if(!syncPending||!currentUser||!accountSyncReady||accountSwitchBlocked)return;
+ if(busy||syncInFlight){clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),1000);return;}
+ syncPending=false;
+ syncInFlight=(async()=>{
+  try{await saveCloud({silent:true});syncFailureCount=0;status('Cloudに自動保存しました。');}
+  catch(error){
+   syncPending=true;
+   const message=String(error?.message||error);
+   status(message.includes('別の端末')||message.includes('上書きしません')?message:'端末には保存済みです。Cloud同期に失敗しました。再接続後に再試行します。'+message);
+   if(message.includes('別の端末')||message.includes('上書きしません')){syncPending=false;return;}
+   syncFailureCount++;
+   if(syncFailureCount<=5){const delay=Math.min(30000,2000*Math.pow(2,syncFailureCount-1));clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),delay);}
+  }finally{syncInFlight=null;}
+ })();
+ await syncInFlight;
+}
+async function syncAccountOnLogin(){
+ if(!currentUser)return;
+ if(!await prepareAccountState())return;
+ accountSyncReady=true;
+ const saved=linkState(),hasLocal=localProjectHasUserContent();
+ if(saved.projectId){
+  const remote=await api('/v1/projects/'+saved.projectId);
+  if(remote.revision===Number(saved.revision)){
+   if(saved.dirty){syncPending=true;clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),250);}
+   else status('Cloudアカウントに接続しました。プロジェクトは同期済みです。');
+   return;
+  }
+  if(saved.dirty){accountSyncReady=true;status('別の端末でCloudデータが更新されています。未同期の端末データを保護するため、自動上書きを停止しました。プロジェクト一覧から復元する前に、端末側のバックアップを作成してください。');return;}
+  await restoreCloud(saved.projectId,{silent:true,automatic:true});
+  status('別の端末で保存された最新プロジェクトをCloudから復元しました。');
+  return;
+ }
+ if(cloudProjects.length){
+  if(hasLocal){
+   await saveCloud({silent:true,forceNew:true});
+   status('既存のCloudプロジェクトを上書きせず、この端末のプロジェクトを別データとしてCloudに保存しました。');
+  }else{
+   await restoreCloud(cloudProjects[0].id,{silent:true,automatic:true});
+   status('前回のプロジェクトをCloudから自動復元しました。');
+  }
+ }else if(hasLocal){
+  await saveCloud({silent:true,forceNew:true});
+  status('この端末のプロジェクトをCloudアカウントへ初回保存しました。');
+ }else{
+  status('Cloudアカウントに接続しました。編集内容は自動保存されます。');
+ }
+}
+
 async function refreshSession(){
  let d;
  try{d=await api('/v1/auth/me');}
  catch(_){csrf='';showUser(null);return false;}
  csrf=d.csrfToken||'';
  showUser(d.user);
- try{await refreshProjects();}
- catch(error){status('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'+(error.message||''));}
+ try{await refreshProjects();await syncAccountOnLogin();}
+ catch(error){accountSyncReady=false;status('ログインは完了していますが、Cloud同期の確認に失敗しました。端末内データは保持しています。'+(error.message||''));}
  return true;
 }
 function panel(){
@@ -250,5 +381,8 @@ async function loadOAuthProviders(){
 }
 async function init(){panel();const params=new URLSearchParams(window.location.search),result=params.get('pstudio_oauth');let fragment=new URLSearchParams(window.location.hash.replace(/^#/,'')),exchangeCode=fragment.get('pstudio_oauth_code'),exchangeError='',exchangeSucceeded=false;if(exchangeCode){fragment.delete('pstudio_oauth_code');const remaining=fragment.toString();history.replaceState({},document.title,window.location.pathname+window.location.search+(remaining?'#'+remaining:''));try{await api('/v1/auth/oauth/exchange',{method:'POST',json:{code:exchangeCode}});exchangeSucceeded=true;}catch(error){exchangeError=error.message||'セッションの受け渡しに失敗しました。';}}const sessionReady=await refreshSession();if(result||exchangeCode){const backdrop=byId('pstudio-account-dialog');if(backdrop)backdrop.hidden=false;const error=params.get('oauth_error')||'';if(result==='email_required'){const ticket=params.get('ticket')||'';const email=byId('pstudio-cloud-email'),password=byId('pstudio-cloud-password'),submit=byId('pstudio-cloud-login'),social=backdrop?.querySelector('.pstudio-social');oauthTicket=ticket;setMode('register');email.required=true;email.value='';email.focus();password.required=false;password.hidden=true;if(password.previousElementSibling)password.previousElementSibling.hidden=true;if(social)social.hidden=true;submit.textContent='確認メールを送信';status('この外部アカウントからメールアドレスを取得できませんでした。確認メールを受け取れるアドレスを入力してください。');params.delete('pstudio_oauth');params.delete('ticket');params.delete('provider');const q=params.toString();history.replaceState({},document.title,window.location.pathname+(q?'?'+q:''));return;}const messages={invalid_email:'メールアドレスの形式を確認してください。',email_not_verified:'メールアドレスの確認が完了していません。確認メールをご確認ください。',email_delivery_failed:'確認メールを送信できませんでした。ログイン画面から認証メールを再送してください。',email_quota_exceeded:'本日のメール送信上限に達しました。時間をおいてから認証メールを再送してください。',account_not_found:'このGoogle・GitHubアカウントはまだ登録されていません。新規登録に切り替えてください。',account_exists:'このGoogle・GitHubアカウントは既に登録されています。ログインに切り替えてください。',email_exists:'このメールアドレスは既に使用されています。ログインするか、別のアカウントを使用してください。',invalid_state:'認証状態を確認できませんでした。ログインを最初からやり直してください。',provider_denied:'プロバイダー側でログインがキャンセルされました。',token_exchange_failed:'認証コードをトークンに交換できませんでした。OAuth設定を確認してください。',client_credentials_invalid:'OAuth Client IDまたはClient Secretが拒否されました。Cloudflare Workerの登録値を確認してください。',redirect_uri_mismatch:'OAuth Callback URLが一致しません。プロバイダー側とCloudflare WorkerのURLを照合してください。',authorization_code_invalid:'認証コードが無効または期限切れです。ログインを最初からやり直してください。',provider_rejected:'プロバイダーがトークン交換を拒否しました。OAuthアプリ設定を確認してください。',profile_failed:'プロバイダーからアカウント情報を取得できませんでした。必要な権限を確認してください。',database_error:'アカウント情報の保存に失敗しました。時間をおいて再試行してください。'};if(result==='verification_sent')status('新規登録を受け付けました。入力したメールアドレスに確認リンクを送信しました。メールを確認してからログインしてください。');else if(exchangeSucceeded&&sessionReady)status('外部アカウントでログインしました。');else if(exchangeError)status('外部ログイン後のセッション確立に失敗しました。'+exchangeError);else if(result==='exchange')status('ログイン引き継ぎコードを確認できません。最初からやり直してください。');else if(result==='success')status(sessionReady?'外部アカウントでログインしました。':'ログインセッションを確認できません。もう一度ログインしてください。');else if(result==='not_configured')status('このログイン方法はまだ設定されていません。');else status(messages[error]||('外部アカウントでのログインに失敗しました。原因コード: '+(error||'unknown')));params.delete('pstudio_oauth');params.delete('provider');params.delete('oauth_error');const query=params.toString();history.replaceState({},document.title,window.location.pathname+(query?'?'+query:'')+window.location.hash);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.PStudioCloud={apiOrigin:API,refreshSession,save:()=>run(saveCloud),refreshProjects:()=>run(refreshProjects)};
+window.addEventListener('pstudio-project-persisted',scheduleAutoSync);
+window.addEventListener('pstudio-project-dirty',scheduleAutoSync);
+document.addEventListener('click',event=>{const purchase=event.target?.closest?.('[data-plan-purchase]');if(!purchase)return;if(!window.PStudioCloud?.requireLogin('プラン購入')){event.preventDefault();event.stopImmediatePropagation();}} ,true);
+window.PStudioCloud={apiOrigin:API,refreshSession,save:()=>run(async()=>{if(syncInFlight)await syncInFlight;await saveCloud();}),refreshProjects:()=>run(refreshProjects),isAuthenticated:()=>!!currentUser,requireLogin(action='この操作'){if(currentUser&&!accountSwitchBlocked)return true;const backdrop=byId('pstudio-account-dialog');if(backdrop)backdrop.hidden=false;byId('pstudio-account-login-tab')?.click();status(String(action)+'にはログインが必要です。ログインまたは新規登録してください。');return false;}};
 })();
