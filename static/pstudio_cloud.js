@@ -2,7 +2,7 @@
 'use strict';
 const API='https://pstudio-cloud.sabu66641.workers.dev';
 const LINK_KEY='pstudio-cloud-link-v1', CHUNK=1500000, MAX_ARCHIVE=64*1024*1024;
-let csrf='', busy=false, selectedId='';
+let csrf='', busy=false, selectedId='', currentUser=null;
 const byId=id=>document.getElementById(id);
 const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const linkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
@@ -107,11 +107,12 @@ async function refreshProjects(){
  selectedId=select.value||'';
 }
 function showUser(user){
+ currentUser=user||null;
  const signed=!!user;
  byId('pstudio-cloud-auth')?.toggleAttribute('hidden',signed);
  byId('pstudio-cloud-workspace')?.toggleAttribute('hidden',!signed);
  const label=byId('pstudio-cloud-user');if(label)label.textContent=signed?user.email:'';
- const trigger=byId('pstudio-account-trigger');if(trigger){trigger.textContent=signed?'アカウント':'ログイン';trigger.setAttribute('aria-label',signed?'アカウントを開く':'ログイン');}
+ const trigger=byId('pstudio-account-trigger');if(trigger){if(signed){const label=String(user.displayName||user.email||'P').trim();trigger.innerHTML=user.avatarUrl?'<img alt="" referrerpolicy="no-referrer">':'<span class="pstudio-avatar-fallback"></span>';const img=trigger.querySelector('img');if(img)img.src=user.avatarUrl;const fallback=trigger.querySelector('.pstudio-avatar-fallback');if(fallback)fallback.textContent=(label[0]||'P').toUpperCase();trigger.title=label;}else{trigger.textContent='ログイン';trigger.title='ログイン';}trigger.setAttribute('aria-label',signed?'アカウントメニューを開く':'ログイン');trigger.setAttribute('aria-haspopup',signed?'menu':'dialog');}
 }
 async function refreshSession(){
  try{const d=await api('/v1/auth/me');csrf=d.csrfToken||'';showUser(d.user);await refreshProjects();}
@@ -165,8 +166,12 @@ function panel(){
  '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div><div class="pstudio-account-divider"></div><button id="pstudio-cloud-logout" data-pstudio-cloud-action type="button" class="pstudio-account-actions">ログアウト</button></section>'+
  '</div></section>';
  document.body.appendChild(backdrop);
+ const menu=document.createElement('div');menu.className='pstudio-account-menu';menu.id='pstudio-account-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.innerHTML='<div class="pstudio-account-menu-head" id="pstudio-account-menu-user"></div><button type="button" role="menuitem" id="pstudio-account-menu-settings">アカウント設定</button><button type="button" role="menuitem" class="danger" id="pstudio-account-menu-logout">ログアウト</button>';document.body.appendChild(menu);
  const trigger=document.createElement('button');trigger.type='button';trigger.className='header-action primary pstudio-account-trigger';trigger.id='pstudio-account-trigger';trigger.textContent='ログイン';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','pstudio-account-dialog');
- trigger.addEventListener('click',()=>{backdrop.hidden=false;refreshSession();});
+ trigger.addEventListener('click',()=>{if(currentUser){const r=trigger.getBoundingClientRect();menu.style.top=Math.min(window.innerHeight-150,r.bottom+8)+'px';menu.style.left=Math.max(8,Math.min(window.innerWidth-220,r.right-210))+'px';byId('pstudio-account-menu-user').textContent=currentUser.displayName||currentUser.email||'PStudio アカウント';menu.hidden=!menu.hidden;}else{backdrop.hidden=false;refreshSession();}});
+ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==trigger)menu.hidden=true;});
+ byId('pstudio-account-menu-settings').addEventListener('click',()=>{menu.hidden=true;backdrop.hidden=false;refreshSession();});
+ byId('pstudio-account-menu-logout').addEventListener('click',()=>run(async()=>{menu.hidden=true;await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
  document.querySelector('.mobile-menu')?.after(trigger);
  const close=()=>{backdrop.hidden=true;};
  byId('pstudio-account-close').addEventListener('click',close);
@@ -192,6 +197,7 @@ function panel(){
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
  byId('pstudio-cloud-logout').addEventListener('click',()=>run(async()=>{await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
+ backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider));}));
  setMode('login');
 }
 function init(){panel();refreshSession();}
