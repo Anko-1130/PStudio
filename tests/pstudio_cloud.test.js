@@ -24,9 +24,10 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
 });
 
 test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () => {
-  assert.match(source, /button\.hidden=provider!=='google'&&provider!=='github'/);
-  assert.match(source, /button\.disabled=false/);
-  assert.match(source, /container\.hidden=false/);
+  assert.ok(source.includes("api('/v1/auth/providers')"));
+  assert.match(source, /button\.hidden=!configured/);
+  assert.match(source, /button\.disabled=!configured/);
+  assert.match(source, /container\.hidden=!buttons\.some/);
   assert.doesNotMatch(source, /GitHubボタンは表示されていますが、Cloud側で/);
   assert.doesNotMatch(source, /ログイン方法の設定状態を取得できませんでした/);
 });
@@ -78,4 +79,11 @@ test('OAuth registration sends the entered email and preserves register intent',
   assert.ok(source.includes("params.set('email',email)"));
   assert.ok(source.includes("result==='verification_sent'"));
   assert.ok(source.includes('registration_email_required'));
+});
+
+
+test('OAuth provider buttons reflect configured providers and use correct labels', () => {
+  assert.ok(source.includes("api('/v1/auth/providers')"));
+  for (const provider of ['google','github','x','discord']) assert.ok(source.includes(provider+':'));
+  assert.ok(source.includes("button.hidden=!configured"));
 });
