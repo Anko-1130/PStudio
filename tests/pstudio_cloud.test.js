@@ -25,21 +25,21 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
 
 test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () => {
   assert.ok(source.includes("api('/v1/auth/providers')"));
-  assert.match(source, /button\.hidden=!configured/);
-  assert.match(source, /button\.disabled=!configured/);
-  assert.match(source, /container\.hidden=!buttons\.some/);
+  assert.match(source, /button\\.hidden=!configured/);
+  assert.match(source, /button\\.disabled=!configured/);
+  assert.match(source, /container\\.hidden=!buttons\\.some/);
   assert.doesNotMatch(source, /GitHubボタンは表示されていますが、Cloud側で/);
   assert.doesNotMatch(source, /ログイン方法の設定状態を取得できませんでした/);
 });
 
 test('OAuth session remains authenticated when project-list refresh fails', () => {
   const start=source.indexOf('async function refreshSession(){');
-  const end=source.indexOf('\nfunction panel()',start);
+  const end=source.indexOf('\\nfunction panel()',start);
   assert.ok(start>=0&&end>start);
   const refresh=source.slice(start,end);
   assert.ok(refresh.indexOf("await api('/v1/auth/me')")<refresh.indexOf('showUser(d.user)'));
   assert.ok(refresh.indexOf('showUser(d.user)')<refresh.indexOf('await refreshProjects()'));
-  assert.match(refresh,/catch\(error\)\{status\('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'/);
+  assert.match(refresh,/catch\\(error\\)\\{status\\('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'/);
   assert.match(refresh,/return true;/);
 });
 
@@ -50,37 +50,31 @@ test('cloud client exposes account registration, login, logout and project synch
   ]) assert.ok(source.includes(route), 'missing route ' + route);
   assert.match(source, /async function saveCloud/);
   assert.match(source, /async function restoreCloud/);
-  assert.match(source, /importProjectBackup\(file\)/);
+  assert.match(source, /importProjectBackup\\(file\\)/);
 });
 
 test('cloud client uses bounded chunked asset transfer and content-addressed keys', () => {
   assert.match(source, /CHUNK=1500000/);
-  assert.match(source, /50\*1024\*1024/);
+  assert.match(source, /50\\*1024\\*1024/);
   assert.match(source, /SHA-256/);
-  assert.match(source, /uploadedChunks!==m\.chunkCount/);
+  assert.match(source, /uploadedChunks!==m\\.chunkCount/);
 });
 
 test('cloud client does not embed credentials and explains missing email sender setup', () => {
-  assert.doesNotMatch(source, /RESEND_API_KEY\s*=\s*['"][^'"]+['"]/);
+  assert.doesNotMatch(source, /RESEND_API_KEY\\s*=\\s*['"][^'"]+['"]/);
   assert.match(source, /EMAIL_PROVIDER_NOT_CONFIGURED/);
   assert.match(source, /送信元メールサービスが未設定/);
 });
 
-test('Google and GitHub OAuth actions preserve the selected account mode', () => {
+test('Google and GitHub OAuth actions start before requesting an email and preserve register intent', () => {
   assert.ok(source.includes("const intent=mode==='register'?'register':'login'"));
   assert.ok(source.includes("new URLSearchParams({return_to:window.location.origin,intent})"));
   assert.ok(source.includes("setMode(new URLSearchParams(window.location.search).get('intent'))"));
   assert.ok(source.includes("registering?'で新規登録':'でログイン'"));
+  assert.ok(!source.includes("params.set('email',email)"));
+  assert.ok(source.includes('/v1/auth/oauth/complete-registration'));
+  assert.ok(source.includes('oauthTicket'));
 });
-
-
-test('OAuth registration sends the entered email and preserves register intent', () => {
-  assert.ok(source.includes("if(intent==='register'){const email=byId('pstudio-cloud-email').value.trim()"));
-  assert.ok(source.includes("params.set('email',email)"));
-  assert.ok(source.includes("result==='verification_sent'"));
-  assert.ok(source.includes('registration_email_required'));
-});
-
 
 test('OAuth provider buttons reflect configured providers and use correct labels', () => {
   assert.ok(source.includes("api('/v1/auth/providers')"));
