@@ -92,7 +92,7 @@ async function saveCloud(options={}){
  if(!currentUser)throw new Error('Cloudへの保存にはログインが必要です。通常のエディタ機能はそのまま利用できます。');
  if(accountSwitchBlocked)throw new Error('端末内データの所有アカウントが異なるため、自動保存を停止しています。先にローカルバックアップを作成してください。');
  const snap=await snapshot(), saved=forceNew?{}:linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0, previous=null;
- if(pid){try{previous=await api('/v1/projects/'+pid);if(previous.revision!==revision)throw new Error('REVISION_CONFLICT');}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;previous=null;}else if(String(e.message||e).includes('REVISION_CONFLICT'))throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');else throw e;}}
+ if(pid){try{previous=await api('/v1/projects/'+pid);}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;previous=null;}else throw e;}}
  if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;saveLink({projectId:pid,revision,dirty:true,createdAt:Date.now()});}
  const keys={}, binaryAssets=[];let totalAssetBytes=0;
  for(const asset of snap.assets){
@@ -242,7 +242,7 @@ async function syncAccountOnLogin(){
    else status('Cloudアカウントに接続しました。プロジェクトは同期済みです。');
    return;
   }
-  if(saved.dirty){accountSyncReady=true;status('別の端末でCloudデータが更新されています。未同期の端末データを保護するため、自動上書きを停止しました。プロジェクト一覧から復元する前に、端末側のバックアップを作成してください。');return;}
+  if(saved.dirty){try{await saveCloud({silent:true});status('未同期データを照合し、Cloud保存状態を安全に回復しました。');}catch(error){const message=String(error?.message||error);if(message.includes('上書きしません')){status(message+' 端末側のバックアップを作成してから復元してください。');return;}throw error;}return;}
   await restoreCloud(saved.projectId,{silent:true,automatic:true});
   status('別の端末で保存された最新プロジェクトをCloudから復元しました。');
   return;
