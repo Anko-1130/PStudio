@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v7'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v8'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -121,7 +121,7 @@ test('cloud snapshots preserve account language and binary asset inspection meta
   assert.ok(source.includes("doc.assetStorageMetadata?.[asset.name]"));
   assert.ok(template.includes('window.PStudioSetLanguage = setLanguage'));
   assert.ok(template.includes("window.dispatchEvent(new CustomEvent('pstudio-language-changed'"));
-  assert.ok(template.includes("normalizeSceneEnvironment(sourceEnvironment)"));
+  assert.ok(template.includes('normalizeBackupEnvironment(sourceEnvironment)'));
   assert.ok(template.includes("put(item.name,item.blob,{metadata:item.metadata||undefined})"));
 });
 
@@ -148,4 +148,20 @@ test('first-login restore recognizes only the exact pristine starter workspace',
   assert.ok(source.includes("['enemy','Enemy',620,210,0,0,0,0,56,56,'','enemy.ps','#a1a1aa','circle']"));
   assert.ok(source.includes("const knownEnvironmentFields=new Set(['preset','timeOfDay','timeScale','weather','weatherIntensity','windDirection','windSpeed','transitionSeconds','windTransitionSeconds'])"));
   assert.ok(source.includes("Object.keys(data).some(key=>!stateFields.has(key))"));
+});
+
+test('password login starts account cloud sync, not just project-list refresh', () => {
+  const start=source.indexOf("const d=await api('/v1/auth/login'");
+  const end=source.indexOf("\n  }",start);
+  assert.ok(start>=0&&end>start);
+  const login=source.slice(start,end);
+  assert.ok(login.includes('await refreshProjects()'));
+  assert.ok(login.includes('await syncAccountOnLogin()'));
+});
+
+test('manual restore, deletion and logout wait for active synchronization safely', () => {
+  assert.ok(source.includes("if(syncInFlight)await syncInFlight;const hadPending=syncPending||linkState().dirty===true"));
+  assert.ok(source.includes("await deleteCloudProject();"));
+  assert.ok(source.includes("saveActiveProjectFile(false)===false"));
+  assert.ok(source.includes("次回ログイン時にCloud同期を再開します。"));
 });
