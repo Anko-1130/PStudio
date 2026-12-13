@@ -204,7 +204,7 @@ function panel(){
  byId('pstudio-cloud-save').addEventListener('click',()=>run(saveCloud));
  byId('pstudio-cloud-restore').addEventListener('click',()=>run(async()=>{const id=byId('pstudio-cloud-project-list').value;if(!id)throw new Error('復元するプロジェクトを選択してください。');await restoreCloud(id);}));
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
- byId('pstudio-cloud-logout').addEventListener('click',()=>run(async()=>{await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
+
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
  backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?return_to='+encodeURIComponent(window.location.origin));}));
  loadOAuthProviders();
