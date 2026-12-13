@@ -39,7 +39,7 @@ test('OAuth session remains authenticated when project-list refresh fails', () =
   const refresh=source.slice(start,end);
   assert.ok(refresh.indexOf("await api('/v1/auth/me')")<refresh.indexOf('showUser(d.user)'));
   assert.ok(refresh.indexOf('showUser(d.user)')<refresh.indexOf('await refreshProjects()'));
-  assert.ok(refresh.includes("catch(error){status('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'"));
+  assert.ok(refresh.includes("catch(error){accountSyncReady=false;status('ログインは完了していますが、Cloud同期の確認に失敗しました。端末内データは保持しています。'"));
   assert.match(refresh,/return true;/);
 });
 
