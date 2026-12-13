@@ -1825,10 +1825,23 @@ const normalizeBackupEnvironment=source=>{
  const presets=['day','dusk','night','studio'],requested=String(value.preset||'day').trim().toLowerCase(),preset=presets.includes(requested)?requested:'day';
  const fallbackTime=preset==='dusk'?19:preset==='night'?23:12;
  const bounded=(input,min,max,fallback)=>Number.isFinite(Number(input))?Math.max(min,Math.min(max,Number(input))):fallback;
- const weatherModes=['clear','cloudy','overcast','rain','storm'],weather=weatherModes.includes(String(value.weather))?String(value.weather):'clear';
- const raw=Array.isArray(value.windDirection)?value.windDirection:[1,0];
- let wx=bounded(raw[0],-1,1,1),wz=bounded(raw[1],-1,1,0);const length=Math.hypot(wx,wz)||1;wx/=length;wz/=length;
- return {preset,timeOfDay:bounded(value.timeOfDay,0,24,fallbackTime),timeScale:bounded(value.timeScale,0,100,0),weather,weatherIntensity:bounded(value.weatherIntensity,0,1,weather==='clear'?0:1),windDirection:[wx,wz],windSpeed:bounded(value.windSpeed,0,8,.35),transitionSeconds:bounded(value.transitionSeconds,.05,60,2.4),windTransitionSeconds:bounded(value.windTransitionSeconds,.05,60,1.6)};
+ const environment={preset};
+ if(Object.prototype.hasOwnProperty.call(value,'timeOfDay'))environment.timeOfDay=bounded(value.timeOfDay,0,24,fallbackTime);
+ if(Object.prototype.hasOwnProperty.call(value,'timeScale'))environment.timeScale=bounded(value.timeScale,0,100,0);
+ if(Object.prototype.hasOwnProperty.call(value,'weather')){
+  const weatherModes=['clear','cloudy','overcast','rain','storm'];
+  environment.weather=weatherModes.includes(String(value.weather))?String(value.weather):'clear';
+ }
+ if(Object.prototype.hasOwnProperty.call(value,'weatherIntensity'))environment.weatherIntensity=bounded(value.weatherIntensity,0,1,0);
+ if(Object.prototype.hasOwnProperty.call(value,'windDirection')){
+  const raw=Array.isArray(value.windDirection)?value.windDirection:[1,0];
+  let wx=bounded(raw[0],-1,1,1),wz=bounded(raw[1],-1,1,0);const length=Math.hypot(wx,wz)||1;wx/=length;wz/=length;
+  environment.windDirection=[wx,wz];
+ }
+ if(Object.prototype.hasOwnProperty.call(value,'windSpeed'))environment.windSpeed=bounded(value.windSpeed,0,8,.35);
+ if(Object.prototype.hasOwnProperty.call(value,'transitionSeconds'))environment.transitionSeconds=bounded(value.transitionSeconds,.05,60,2.4);
+ if(Object.prototype.hasOwnProperty.call(value,'windTransitionSeconds'))environment.windTransitionSeconds=bounded(value.windTransitionSeconds,.05,60,1.6);
+ return environment;
 };
 const environment=normalizeBackupEnvironment(sourceEnvironment);
 const sourceTileMaps=archive.project.tileMaps||[];if(!Array.isArray(sourceTileMaps)||sourceTileMaps.length>128)throw new Error('TileMap一覧が不正です。');const tileMaps=window.PStudio2D?.validateTileMaps?.(sourceTileMaps);if(!tileMaps)throw new Error('2D TileMap runtime is unavailable.');
