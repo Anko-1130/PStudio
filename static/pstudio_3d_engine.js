@@ -1505,6 +1505,7 @@ godRaysPass=window.PStudioEnvironmentFX?.createGodRaysPass?.(FX,T)||null;if(godR
     if(!Object.prototype.hasOwnProperty.call(editorOverlayVisibility,name))return getEditorOverlayVisibility();
     editorOverlayVisibility[name]=!!visible;
     try{window.localStorage?.setItem('pstudio-scene-overlays',JSON.stringify(editorOverlayVisibility));}catch(_){}
+    try{window.dispatchEvent(new CustomEvent('pstudio-scene-overlays-changed',{detail:{...editorOverlayVisibility}}));}catch(_){}
     applyEditorOverlayVisibility();
     if(renderer&&scene&&camera)drawFrame();
     return getEditorOverlayVisibility();

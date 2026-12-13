@@ -10,7 +10,7 @@ export const PRICING_CURRENCIES = Object.freeze({
 export const PRICING_COPY = Object.freeze({
   ja: {
     pageTitle: "料金プラン",
-    pageDescription: "Freeではゲーム開発の基本機能を利用できます。Pro・Ultra・Creator Supportの内容と条件は、購入開始前に確定して公開します。",
+    pageDescription: "ログインなしでも基本的なゲーム開発と端末内保存が利用できます。ゲストデータは端末間で同期されません。Cloud同期・復元と有料プランの購入・契約管理には、事前ログインが必要です。",
     pageStatus: "プラン内容決定済み · オンライン購入は準備中",
     billingLabel: "料金表示期間", monthlyButton: "月払い", annualButton: "年払い",
     monthlyDescription: "月払いの料金を表示中", annualDescription: "年払いの料金を表示中（12か月分一括）",
@@ -41,7 +41,7 @@ export const PRICING_COPY = Object.freeze({
   },
   en: {
     pageTitle: "PStudio Pricing",
-    pageDescription: "Free includes the core game-development features. Pro, Ultra, and Creator Support details and terms will be finalized before purchases launch.",
+    pageDescription: "You can use core game-development features and save locally without signing in. Guest data stays on that device and does not sync across devices. Sign in before Cloud sync, restore, or paid-plan purchases and account management.",
     pageStatus: "Plans defined · Online purchases are not available yet",
     billingLabel: "Billing period", monthlyButton: "Monthly", annualButton: "Annual",
     monthlyDescription: "Showing monthly prices", annualDescription: "Showing annual prices (12 months billed together)",
@@ -72,7 +72,7 @@ export const PRICING_COPY = Object.freeze({
   },
   zh: {
     pageTitle: "PStudio 价格方案",
-    pageDescription: "Free 提供游戏开发所需的核心功能。Pro、Ultra 和 Creator Support 的具体内容与条款将在开放购买前确定。",
+    pageDescription: "无需登录即可使用核心游戏开发功能并在本机保存。访客数据不会在设备之间同步。使用云同步、恢复以及购买或管理付费方案前，需要先登录。",
     pageStatus: "方案已确定 · 在线购买尚未开放",
     billingLabel: "计费周期", monthlyButton: "按月", annualButton: "按年",
     monthlyDescription: "当前显示月付价格", annualDescription: "当前显示年付价格（一次支付12个月）",
@@ -103,7 +103,7 @@ export const PRICING_COPY = Object.freeze({
   },
   es: {
     pageTitle: "Precios de PStudio",
-    pageDescription: "Free incluye las funciones esenciales para crear juegos. Los detalles y condiciones de Pro, Ultra y Creator Support se definirán antes de habilitar las compras.",
+    pageDescription: "Puedes usar las funciones esenciales de desarrollo y guardar localmente sin iniciar sesión. Los datos de invitado no se sincronizan entre dispositivos. Inicia sesión antes de usar la sincronización o restauración en la nube, o de comprar y gestionar un plan de pago.",
     pageStatus: "Planes definidos · Las compras en línea aún no están disponibles",
     billingLabel: "Periodo de facturación", monthlyButton: "Mensual", annualButton: "Anual",
     monthlyDescription: "Se muestran los precios mensuales", annualDescription: "Se muestran los precios anuales (12 meses en un solo pago)",
@@ -134,7 +134,7 @@ export const PRICING_COPY = Object.freeze({
   },
   fr: {
     pageTitle: "Tarifs PStudio",
-    pageDescription: "Free comprend les fonctions essentielles de création de jeux. Les détails et conditions de Pro, Ultra et Creator Support seront finalisés avant l’ouverture des achats.",
+    pageDescription: "Vous pouvez utiliser les fonctions essentielles de développement et enregistrer localement sans vous connecter. Les données invité ne sont pas synchronisées entre appareils. Connectez-vous avant d’utiliser la synchronisation ou la restauration Cloud, ou d’acheter et gérer une offre payante.",
     pageStatus: "Offres définies · Les achats en ligne ne sont pas encore disponibles",
     billingLabel: "Période de facturation", monthlyButton: "Mensuel", annualButton: "Annuel",
     monthlyDescription: "Affichage des tarifs mensuels", annualDescription: "Affichage des tarifs annuels (12 mois réglés en une fois)",
@@ -165,7 +165,7 @@ export const PRICING_COPY = Object.freeze({
   },
   ko: {
     pageTitle: "PStudio 요금제",
-    pageDescription: "Free에서는 게임 개발의 핵심 기능을 사용할 수 있습니다. Pro, Ultra, Creator Support의 세부 내용과 조건은 구매 시작 전에 확정해 공개합니다.",
+    pageDescription: "로그인 없이 핵심 게임 개발 기능을 사용하고 이 기기에 저장할 수 있습니다. 게스트 데이터는 기기 간 동기화되지 않습니다. 클라우드 동기화·복원 및 유료 요금제 구매·관리는 먼저 로그인해야 합니다.",
     pageStatus: "요금제 확정 · 온라인 구매 준비 중",
     billingLabel: "결제 주기", monthlyButton: "월간", annualButton: "연간",
     monthlyDescription: "월간 요금을 표시 중", annualDescription: "연간 요금을 표시 중 (12개월 일시 결제)",

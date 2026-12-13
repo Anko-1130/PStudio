@@ -74,8 +74,8 @@ test('GENESIS Inspector uses fixed named presets with weather and wind, not a ma
   for(const token of ['genesis-time-of-day','genesis-auto-cycle','setGenesisEnvironmentTime','setGenesisEnvironmentAutoCycle']){
     assert.equal(html.includes(token),false,token+' must not be exposed');
   }
-  assert.match(html,/timeOfDay:presetTime/);
-  assert.match(html,/timeScale:0/);
+  assert.match(html,/timeOfDay:clamp\(source\.timeOfDay,0,24,presetTime\)/);
+  assert.match(html,/timeScale:clamp\(source\.timeScale,0,100,0\)/);
   for(const token of [
     'setGenesisEnvironment:config=>','setImmediate(config||{})','getGenesisEnvironment:',
     'function applyGenesisLiveLighting','function updateGenesisRainParticles'
@@ -196,7 +196,9 @@ test('project backups preserve scene environment presets and restore old backups
   assert.match(html,/environment:normalizeSceneEnvironment\(sceneEnvironment\)/);
   assert.match(html,/let sourceEnvironment=archive\.project\.environment\|\|null/);
   assert.match(html,/JSON\.parse\(files\['main\.scene'\]\?\.content\|\|'null'\)\?\.environment/);
-  assert.match(html,/const environment=\{preset:\['day','dusk','night','studio'\]\.includes\(sourcePreset\)\?sourcePreset:'day'\}/);
+  assert.match(html,/const environment=normalizeBackupEnvironment\(sourceEnvironment\)/);
+  assert.match(html,/environment\.timeOfDay=bounded\(value\.timeOfDay,0,24,fallbackTime\)/);
+  assert.match(html,/environment\.windDirection=\[wx,wz\]/);
   assert.match(html,/next\.files\['main\.scene'\]\.content=JSON\.stringify\(\{width:960,height:540,objects:next\.objects,environment:next\.environment\}/);
   assert.match(html,/const nextState=\{files:next\.files,assets:next\.assets,objects:next\.objects,environment:next\.environment,tileMaps:next\.tileMaps,active:next\.active\}/);
   assert.match(html,/sceneEnvironment=next\.environment/);
@@ -687,4 +689,24 @@ test('project backup preserves opaque future ECS schemas and rejects malformed/c
   assert.throws(() => copyPayload({ ecsComponentsVersion: 1, ecsComponents: { invalid: true } }, {}), /must be an array/);
   assert.throws(() => copyPayload({ ecsComponentsVersion: 1, ecsComponents: Array.from({ length: 129 }, (_, i) => ({ type: 'C' + i, data: {} })) }, {}), /at most 128/);
   assert.throws(() => copyPayload({ ecsComponents: { a: 'x'.repeat(1024 * 1024 + 1) } }, {}), /1 MB/);
+});
+
+test('project backup normalization preserves valid time, weather, wind and transition values', () => {
+  const start=html.indexOf('const normalizeBackupEnvironment=source=>{');
+  const end=html.indexOf('const environment=normalizeBackupEnvironment(sourceEnvironment);',start);
+  assert.ok(start>=0&&end>start);
+  const helper=html.slice(start,end);
+  assert.match(helper,/weatherModes=\['clear','cloudy','overcast','rain','storm'\]/);
+  assert.match(helper,/timeOfDay,0,24,fallbackTime/);
+  assert.match(helper,/windSpeed,0,8,\.35/);
+  assert.match(helper,/transitionSeconds,\.05,60,2\.4/);
+  assert.match(helper,/windTransitionSeconds,\.05,60,1\.6/);
+  assert.doesNotMatch(helper,/timeOfDay:presetTime/);
+});
+
+test('scene environment normalization preserves custom time and time scale within safe bounds',()=>{
+  assert.match(html,/timeOfDay:clamp\(source\.timeOfDay,0,24,presetTime\)/);
+  assert.match(html,/timeScale:clamp\(source\.timeScale,0,100,0\)/);
+  assert.match(html,/timeOfDay:name==='dusk'\?19:name==='night'\?23:12/);
+  assert.match(html,/timeOfDay:23\.25/);
 });
