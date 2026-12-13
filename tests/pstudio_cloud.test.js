@@ -218,3 +218,12 @@ test('email verification UI accepts the same eight ASCII digits as the Cloud API
   assert.ok(!source.includes("/^\\\\d{8}$/"));
   assert.ok(template.includes('pattern="[0-9]{8}"'));
 });
+
+
+test('OAuth email-required callback can switch the account UI to registration mode', () => {
+  assert.ok(source.includes('setAccountMode=setMode;'));
+  assert.ok(source.includes("oauthTicket=ticket;setAccountMode?.('register');"));
+  const initStart=source.indexOf('async function init()');
+  const init=source.slice(initStart);
+  assert.ok(!init.includes("setMode('register')"));
+});
