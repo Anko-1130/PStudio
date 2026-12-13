@@ -154,7 +154,8 @@ async function restoreCloud(pid,options={}){
  const restoredLanguage=doc.settings?.language;
  if(['ja','en','zh','es','fr','ko'].includes(restoredLanguage)){
   syncSuppressed++;
-  try{if(typeof window.PStudioSetLanguage==='function')window.PStudioSetLanguage(restoredLanguage);else localStorage.setItem('pstudio-language',restoredLanguage);}
+  try{if(typeof window.PStudioSetLanguage==='function'){if(window.PStudioSetLanguage(restoredLanguage)===false)localStorage.setItem('pstudio-language',restoredLanguage);}else localStorage.setItem('pstudio-language',restoredLanguage);}
+  catch(languageError){console.warn('[PStudio Cloud] Language preference could not be applied:',languageError);try{localStorage.setItem('pstudio-language',restoredLanguage);}catch(_){}}
   finally{syncSuppressed--;}
  }
  saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;
