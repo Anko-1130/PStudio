@@ -1591,8 +1591,8 @@ function normalizeSceneEnvironment(value){
  wx/=directionLength;wz/=directionLength;
  return {
   preset,
-  timeOfDay:presetTime,
-  timeScale:0,
+  timeOfDay:clamp(source.timeOfDay,0,24,presetTime),
+  timeScale:clamp(source.timeScale,0,100,0),
   weather,
   weatherIntensity:clamp(source.weatherIntensity,0,1,weather==='clear'?0:1),
   windDirection:[wx,wz],
