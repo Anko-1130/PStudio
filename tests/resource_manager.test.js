@@ -106,6 +106,22 @@ test('clear skips retained resources unless force is explicit', () => {
   assert.equal(lease.release(), false);
 });
 
+test('an invalidated lease cannot release a replacement resource with the same key', () => {
+  const { api } = createManager();
+  api.register('model', 'shared', { generation: 1 });
+  const staleLease = api.retain('model', 'shared');
+  assert.equal(api.remove('model', 'shared', { force: true }), true);
+
+  api.register('model', 'shared', { generation: 2 });
+  const currentLease = api.retain('model', 'shared');
+
+  assert.equal(staleLease.release(), false);
+  assert.equal(api.stats().retainedCount, 1);
+  assert.equal(api.get('model', 'shared').generation, 2);
+  assert.equal(currentLease.release(), true);
+  assert.equal(api.stats().retainedCount, 0);
+});
+
 test('failed loads are not cached and can be retried', async () => {
   const { api } = createManager();
   await assert.rejects(api.getOrLoad('asset', 'retry', async () => { throw new Error('load failed'); }), /load failed/);
