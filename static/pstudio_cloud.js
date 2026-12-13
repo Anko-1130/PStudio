@@ -372,7 +372,7 @@ function panel(){
  trigger.addEventListener('click',()=>{if(currentUser){const r=trigger.getBoundingClientRect();menu.style.top=Math.min(window.innerHeight-150,r.bottom+8)+'px';menu.style.left=Math.max(8,Math.min(window.innerWidth-220,r.right-210))+'px';byId('pstudio-account-menu-user').textContent=currentUser.displayName||currentUser.email||'PStudio アカウント';menu.hidden=!menu.hidden;}else{backdrop.hidden=false;refreshSession();}});
  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==trigger)menu.hidden=true;});
  byId('pstudio-account-menu-settings').addEventListener('click',()=>{menu.hidden=true;backdrop.hidden=false;refreshSession();});
- byId('pstudio-account-menu-logout').addEventListener('click',()=>run(async()=>{menu.hidden=true;await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。');}));
+ byId('pstudio-account-menu-logout').addEventListener('click',()=>run(async()=>{menu.hidden=true;if(syncInFlight)await syncInFlight;if(syncPending){if(typeof saveActiveProjectFile==='function'&&saveActiveProjectFile(false)===false)throw new Error('端末内保存に失敗したため、安全のためログアウトを中止しました。');const saved=linkState();if(saved.projectId)saveLink({...saved,dirty:true,dirtyAt:Date.now()});clearTimeout(syncTimer);syncTimer=0;syncPending=false;}await api('/v1/auth/logout',{method:'POST'});csrf='';showUser(null);setMode('login');status('ログアウトしました。端末内データは保持されています。次回ログイン時にCloud同期を再開します。');}));
  document.querySelector('.mobile-menu')?.after(trigger);
  const close=()=>{backdrop.hidden=true;};
  byId('pstudio-account-close').addEventListener('click',close);
@@ -396,13 +396,15 @@ function panel(){
    status('登録リクエストを受け付けました。認証メールの送信状況をご確認ください。');
   }else{
    const d=await api('/v1/auth/login',{method:'POST',json:credentials});
-   csrf=d.csrfToken||'';showUser(d.user);await refreshProjects();status('ログインしました。');
+   csrf=d.csrfToken||'';showUser(d.user);
+   try{await refreshProjects();await syncAccountOnLogin();status('ログインしました。');}
+   catch(syncError){accountSyncReady=false;status('ログインは完了しましたが、Cloud同期の確認に失敗しました。端末内データは保持しています。'+(syncError.message||''));}
   }
  });});
- byId('pstudio-cloud-save').addEventListener('click',()=>run(saveCloud));
- byId('pstudio-cloud-restore').addEventListener('click',()=>run(async()=>{const id=byId('pstudio-cloud-project-list').value;if(!id)throw new Error('復元するプロジェクトを選択してください。');await restoreCloud(id);}));
+ byId('pstudio-cloud-save').addEventListener('click',()=>run(async()=>{if(syncInFlight)await syncInFlight;await saveCloud();}));
+ byId('pstudio-cloud-restore').addEventListener('click',()=>run(async()=>{const id=byId('pstudio-cloud-project-list').value;if(!id)throw new Error('復元するプロジェクトを選択してください。');if(syncInFlight)await syncInFlight;const hadPending=syncPending||linkState().dirty===true;clearTimeout(syncTimer);syncTimer=0;syncPending=false;try{await restoreCloud(id);}catch(error){if(hadPending)scheduleAutoSync();throw error;}}));
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
- byId('pstudio-cloud-delete').addEventListener('click',()=>run(deleteCloudProject));
+ byId('pstudio-cloud-delete').addEventListener('click',()=>run(async()=>{if(syncInFlight)await syncInFlight;await deleteCloudProject();}));
 
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
  backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;const intent=mode==='register'?'register':'login';const params=new URLSearchParams({return_to:window.location.origin,intent});window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?'+params.toString());}));
