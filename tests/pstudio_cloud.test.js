@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
+
+test('PStudio Cloud client parses and targets the deployed API origin', () => {
+  assert.doesNotThrow(() => new vm.Script(source, { filename: 'pstudio_cloud.js' }));
+  assert.match(source, /https:\/\/pstudio-cloud\.sabu66641\.workers\.dev/);
+  assert.match(source, /credentials:'include'/);
+  assert.match(source, /X-CSRF-Token/);
+});
+
+test('cloud client exposes account registration, login, logout and project synchronization', () => {
+  for (const route of [
+    '/v1/auth/register', '/v1/auth/login', '/v1/auth/me', '/v1/auth/logout',
+    '/v1/projects', '/assets/'
+  ]) assert.ok(source.includes(route), 'missing route ' + route);
+  assert.match(source, /async function saveCloud/);
+  assert.match(source, /async function restoreCloud/);
+  assert.match(source, /importProjectBackup\(file\)/);
+});
+
+test('cloud client uses bounded chunked asset transfer and content-addressed keys', () => {
+  assert.match(source, /CHUNK=1500000/);
+  assert.match(source, /50\*1024\*1024/);
+  assert.match(source, /SHA-256/);
+  assert.match(source, /uploadedChunks!==m\.chunkCount/);
+});
+
+test('cloud client does not embed credentials and explains missing email sender setup', () => {
+  assert.doesNotMatch(source, /RESEND_API_KEY\s*=\s*['"][^'"]+['"]/);
+  assert.match(source, /EMAIL_PROVIDER_NOT_CONFIGURED/);
+  assert.match(source, /送信元メールサービスが未設定/);
+});
