@@ -67,7 +67,7 @@ class PStudioCloudProxyTests(unittest.TestCase):
         self.assertEqual(sent.get_header("Origin"), "https://pstudio-engine.abrdns.com")
         self.assertTrue(upstream.closed)
 
-    def test_forwards_browser_user_agent_for_oauth_navigation(self):
+    def test_uses_descriptive_application_user_agent_for_oauth_navigation(self):
         browser_user_agent = (
             "Mozilla/5.0 (Linux; Android 9; SO-01K) "
             "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -83,39 +83,16 @@ class PStudioCloudProxyTests(unittest.TestCase):
         with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream) as opened:
             response = self.client.get(
                 "/cloud-api/v1/auth/oauth/github?return_to=https%3A%2F%2Fpstudio-engine.abrdns.com",
-                headers={
-                    "User-Agent": browser_user_agent,
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
-                    "Referer": "https://pstudio-engine.abrdns.com/",
-                    "Sec-CH-UA": '"Chromium";v="138", "Google Chrome";v="138", "Not-A.Brand";v="99"',
-                    "Sec-CH-UA-Mobile": "?1",
-                    "Sec-CH-UA-Platform": '"Android"',
-                    "Sec-Fetch-Dest": "document",
-                    "Sec-Fetch-Mode": "navigate",
-                    "Sec-Fetch-Site": "same-origin",
-                    "Upgrade-Insecure-Requests": "1",
-                },
+                headers={"User-Agent": browser_user_agent},
             )
 
         self.assertEqual(response.status_code, 302)
         sent = opened.call_args.args[0]
-        self.assertEqual(sent.get_header("User-agent"), browser_user_agent)
         self.assertEqual(
-            sent.get_header("Accept"),
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            sent.get_header("User-agent"),
+            "PStudio-Cloud/1.0 (+https://pstudio-engine.abrdns.com)",
         )
-        self.assertEqual(
-            sent.get_header("Accept-language"),
-            "ja,en-US;q=0.9,en;q=0.8",
-        )
-        self.assertEqual(sent.get_header("Referer"), "https://pstudio-engine.abrdns.com/")
-        self.assertEqual(sent.get_header("Sec-ch-ua-mobile"), "?1")
-        self.assertEqual(sent.get_header("Sec-ch-ua-platform"), '"Android"')
-        self.assertEqual(sent.get_header("Sec-fetch-dest"), "document")
-        self.assertEqual(sent.get_header("Sec-fetch-mode"), "navigate")
-        self.assertEqual(sent.get_header("Sec-fetch-site"), "same-origin")
-        self.assertEqual(sent.get_header("Upgrade-insecure-requests"), "1")
+        self.assertNotEqual(sent.get_header("User-agent"), browser_user_agent)
 
     def test_preserves_oauth_redirect_instead_of_following_it(self):
         upstream = FakeUpstreamResponse(
