@@ -13,6 +13,9 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
   assert.match(source, /X-CSRF-Token/);
   assert.ok(source.includes('/v1/auth/oauth/exchange'));
   assert.ok(source.includes('pstudio_oauth_code'));
+  for (const code of ['client_credentials_invalid','redirect_uri_mismatch','authorization_code_invalid','provider_rejected']) {
+    assert.ok(source.includes(code), 'missing OAuth diagnostic ' + code);
+  }
 });
 
 test('cloud client exposes account registration, login, logout and project synchronization', () => {
