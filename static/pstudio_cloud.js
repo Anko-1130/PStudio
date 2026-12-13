@@ -326,7 +326,7 @@ function panel(){
  '<header class="pstudio-account-head"><div class="pstudio-account-brand"><div class="pstudio-account-mark" aria-hidden="true">P</div><div><div class="pstudio-account-eyebrow">PSTUDIO</div><h2 class="pstudio-account-title" id="pstudio-account-title">アカウント</h2></div></div><button class="pstudio-account-close" id="pstudio-account-close" type="button" aria-label="閉じる">×</button></header>'+
  '<div class="pstudio-account-body">'+
  '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite" hidden></div>'+
- '<section id="pstudio-cloud-auth"><p class="pstudio-account-subtitle">PStudioのアカウントでサインインして、プロジェクトを複数の環境で利用できます。</p>'+
+ '<section id="pstudio-cloud-auth"><p class="pstudio-account-subtitle">ログインなしでも開発できます。ゲストデータはこの端末に保存され、別端末では復元できません。ログインまたは新規登録すると、プロジェクトをCloudに自動保存して別端末から復元できます。</p>'+
  '<div class="pstudio-account-tabs" role="tablist" aria-label="アカウント操作"><button id="pstudio-account-login-tab" type="button" role="tab" aria-selected="true">ログイン</button><button id="pstudio-account-register-tab" type="button" role="tab" aria-selected="false">新規登録</button></div>'+
  '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証メールを再送</button>'+
  '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="10〜128文字" required><button class="pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
