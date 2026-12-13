@@ -128,14 +128,20 @@
     return true;
   }
 
+  function invalidateEntry(id, entry, reason) {
+    if (!entry || entry.invalidated) return false;
+    entry.invalidated = true;
+    if (pending.get(id) === entry) pending.delete(id);
+    const error = new Error('Resource load invalidated: ' + entry.type + '/' + entry.key);
+    error.name = 'AbortError';
+    entry.rejectInvalidation(error);
+    emit('load-invalidated', { type: entry.type, key: entry.key, reason: reason || 'invalidated' });
+    return true;
+  }
+
   function invalidatePending(type, key) {
     const id = makeId(type, key);
-    const entry = pending.get(id);
-    if (!entry) return false;
-    entry.invalidated = true;
-    pending.delete(id);
-    emit('load-invalidated', { type: entry.type, key: entry.key });
-    return true;
+    return invalidateEntry(id, pending.get(id), 'explicit');
   }
 
   async function getOrLoad(type, key, loader, options = {}) {
@@ -148,12 +154,14 @@
     }
     const active = pending.get(id);
     if (active) return active.promise;
+    let rejectInvalidation;
+    const invalidated = new Promise((resolve, reject) => { rejectInvalidation = reject; });
     const entry = {
       type: String(type), key: String(key),
       category: options.category === 'gpu' ? 'gpu' : 'cpu',
-      invalidated: false, promise: null
+      invalidated: false, promise: null, rejectInvalidation
     };
-    const promise = (async () => {
+    const loadPromise = (async () => {
       const value = await loader();
       if (entry.invalidated) {
         const error = new Error('Resource load invalidated: ' + type + '/' + key);
@@ -166,7 +174,8 @@
       register(type, key, value, options);
       emit('load', { type: String(type), key: String(key) });
       return value;
-    })().finally(() => {
+    })();
+    const promise = Promise.race([loadPromise, invalidated]).finally(() => {
       if (pending.get(id) === entry) pending.delete(id);
     });
     entry.promise = promise;
@@ -217,9 +226,7 @@
     const force = options.force === true;
     for (const [id, entry] of [...pending.entries()]) {
       if (category && entry.category !== category) continue;
-      entry.invalidated = true;
-      pending.delete(id);
-      emit('load-invalidated', { type: entry.type, key: entry.key, reason: 'clear' });
+      invalidateEntry(id, entry, 'clear');
     }
     let removed = 0;
     for (const record of [...records.values()]) {
