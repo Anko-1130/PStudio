@@ -87,6 +87,10 @@ class PStudioCloudProxyTests(unittest.TestCase):
                     "User-Agent": browser_user_agent,
                     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                     "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+                    "Referer": "https://pstudio-engine.abrdns.com/",
+                    "Sec-CH-UA": '"Chromium";v="138", "Google Chrome";v="138", "Not-A.Brand";v="99"',
+                    "Sec-CH-UA-Mobile": "?1",
+                    "Sec-CH-UA-Platform": '"Android"',
                     "Sec-Fetch-Dest": "document",
                     "Sec-Fetch-Mode": "navigate",
                     "Sec-Fetch-Site": "same-origin",
@@ -105,8 +109,13 @@ class PStudioCloudProxyTests(unittest.TestCase):
             sent.get_header("Accept-language"),
             "ja,en-US;q=0.9,en;q=0.8",
         )
-        self.assertIsNone(sent.get_header("Sec-fetch-mode"))
-        self.assertIsNone(sent.get_header("Upgrade-insecure-requests"))
+        self.assertEqual(sent.get_header("Referer"), "https://pstudio-engine.abrdns.com/")
+        self.assertEqual(sent.get_header("Sec-ch-ua-mobile"), "?1")
+        self.assertEqual(sent.get_header("Sec-ch-ua-platform"), '"Android"')
+        self.assertEqual(sent.get_header("Sec-fetch-dest"), "document")
+        self.assertEqual(sent.get_header("Sec-fetch-mode"), "navigate")
+        self.assertEqual(sent.get_header("Sec-fetch-site"), "same-origin")
+        self.assertEqual(sent.get_header("Upgrade-insecure-requests"), "1")
 
     def test_preserves_oauth_redirect_instead_of_following_it(self):
         upstream = FakeUpstreamResponse(
