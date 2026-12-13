@@ -39,7 +39,7 @@ test('OAuth session remains authenticated when project-list refresh fails', () =
   const refresh=source.slice(start,end);
   assert.ok(refresh.indexOf("await api('/v1/auth/me')")<refresh.indexOf('showUser(d.user)'));
   assert.ok(refresh.indexOf('showUser(d.user)')<refresh.indexOf('await refreshProjects()'));
-  assert.match(refresh,/catch\\(error\\)\\{status\\('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'/);
+  assert.ok(refresh.includes("catch(error){status('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'"));
   assert.match(refresh,/return true;/);
 });
 
@@ -50,14 +50,14 @@ test('cloud client exposes account registration, login, logout and project synch
   ]) assert.ok(source.includes(route), 'missing route ' + route);
   assert.match(source, /async function saveCloud/);
   assert.match(source, /async function restoreCloud/);
-  assert.match(source, /importProjectBackup\\(file\\)/);
+  assert.ok(source.includes('importProjectBackup(file)'));
 });
 
 test('cloud client uses bounded chunked asset transfer and content-addressed keys', () => {
   assert.match(source, /CHUNK=1500000/);
-  assert.match(source, /50\\*1024\\*1024/);
+  assert.ok(source.includes('50*1024*1024'));
   assert.match(source, /SHA-256/);
-  assert.match(source, /uploadedChunks!==m\\.chunkCount/);
+  assert.ok(source.includes('uploadedChunks!==m.chunkCount'));
 });
 
 test('cloud client does not embed credentials and explains missing email sender setup', () => {
