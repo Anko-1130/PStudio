@@ -84,7 +84,10 @@ async function snapshot(){
  try{
   if(typeof saveActiveProjectFile==='function'){if(saveActiveProjectFile(false)===false)throw new Error('端末内への保存に失敗したため、Cloud同期を中止しました。');}
   else if(typeof persistProject==='function'&&persistProject()===false)throw new Error('端末内への保存に失敗したため、Cloud同期を中止しました。');
-  return {files:JSON.parse(JSON.stringify(projectFiles)),assets:JSON.parse(JSON.stringify(projectAssets)),objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
+  const assets=JSON.parse(JSON.stringify(projectAssets)),assetStorageMetadata={};
+  for(const asset of assets){if(asset?.kind==='model'){const metadata=await window.PStudioAssetStore?.getMetadata?.(asset.name);if(metadata&&typeof metadata==='object')assetStorageMetadata[asset.name]=metadata;}}
+  const language=localStorage.getItem('pstudio-language')||'ja';
+  return {files:JSON.parse(JSON.stringify(projectFiles)),assets,assetStorageMetadata,settings:{language:['ja','en','zh','es','fr','ko'].includes(language)?language:'ja'},objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
  }finally{syncSuppressed--;}
 }
 async function saveCloud(options={}){
@@ -136,7 +139,7 @@ async function restoreCloud(pid,options={}){
   const remote=doc.cloudAssetKeys?.[asset.name];if(!remote?.key)continue;
   const blob=await downloadBlob(pid,remote.key);
   if(blob.size!==remote.size)throw new Error('アセットサイズが一致しません: '+asset.name);
-  if(asset.kind==='model')binaryAssets.push({name:asset.name,type:blob.type,size:blob.size,data:base64(await blob.arrayBuffer())});
+  if(asset.kind==='model')binaryAssets.push({name:asset.name,type:blob.type,size:blob.size,metadata:doc.assetStorageMetadata?.[asset.name]||null,data:base64(await blob.arrayBuffer())});
   else asset.data='data:'+(blob.type||remote.type)+';base64,'+base64(await blob.arrayBuffer());
  }
  const archive={format:'pstudio-project',version:1,createdAt:new Date().toISOString(),project:{files:doc.files,assets,objects:doc.objects,environment:doc.environment,tileMaps:doc.tileMaps||[],active:doc.active},binaryAssets};
@@ -148,6 +151,12 @@ async function restoreCloud(pid,options={}){
  try{restored=await importProjectBackup(file,{confirm:!automatic});}
  finally{syncSuppressed--;}
  if(restored!==true)throw new Error('復元はキャンセルされたか、失敗しました。端末内データを保持しています。');
+ const restoredLanguage=doc.settings?.language;
+ if(['ja','en','zh','es','fr','ko'].includes(restoredLanguage)){
+  syncSuppressed++;
+  try{if(typeof window.PStudioSetLanguage==='function')window.PStudioSetLanguage(restoredLanguage);else localStorage.setItem('pstudio-language',restoredLanguage);}
+  finally{syncSuppressed--;}
+ }
  saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;
  if(!silent)status('Cloudプロジェクトを復元しました。');
  return true;
@@ -389,6 +398,7 @@ async function init(){panel();const params=new URLSearchParams(window.location.s
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 window.addEventListener('pstudio-project-persisted',scheduleAutoSync);
 window.addEventListener('pstudio-project-dirty',scheduleAutoSync);
+window.addEventListener('pstudio-language-changed',scheduleAutoSync);
 document.addEventListener('click',event=>{const purchase=event.target?.closest?.('[data-plan-purchase]');if(!purchase)return;if(!window.PStudioCloud?.requireLogin('プラン購入')){event.preventDefault();event.stopImmediatePropagation();}} ,true);
 window.PStudioCloud={apiOrigin:API,refreshSession,save:()=>run(async()=>{if(syncInFlight)await syncInFlight;await saveCloud();}),refreshProjects:()=>run(refreshProjects),isAuthenticated:()=>!!currentUser,requireLogin(action='この操作'){if(currentUser&&!accountSwitchBlocked)return true;const backdrop=byId('pstudio-account-dialog');if(backdrop)backdrop.hidden=false;byId('pstudio-account-login-tab')?.click();status(String(action)+'にはログインが必要です。ログインまたは新規登録してください。');return false;}};
 })();
