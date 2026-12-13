@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v6'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v7'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -139,4 +139,13 @@ test('the Cloud UI explains guest storage and account quota limits', () => {
   assert.ok(source.includes('暫定上限はアカウント合計180 MB'));
   assert.ok(source.includes('CLOUD_STORAGE_LIMIT'));
   assert.ok(source.includes('PROJECT_LIMIT_REACHED'));
+});
+
+test('first-login restore recognizes only the exact pristine starter workspace', () => {
+  assert.ok(source.includes("const stateFields=new Set(['files','assets','objects','environment','tileMaps','active'])"));
+  assert.ok(source.includes("const knownObjectFields=new Set(['id','name','x','y','z','rotationX','rotationY','rotationZ','w','h','sprite','script','color','shape'])"));
+  assert.ok(source.includes("['player','Player',160,210,0,0,0,0,64,64,'','player.ps','#d1d5db','rect']"));
+  assert.ok(source.includes("['enemy','Enemy',620,210,0,0,0,0,56,56,'','enemy.ps','#a1a1aa','circle']"));
+  assert.ok(source.includes("const knownEnvironmentFields=new Set(['preset','timeOfDay','timeScale','weather','weatherIntensity','windDirection','windSpeed','transitionSeconds','windTransitionSeconds'])"));
+  assert.ok(source.includes("Object.keys(data).some(key=>!stateFields.has(key))"));
 });
