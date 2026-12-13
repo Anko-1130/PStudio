@@ -5,11 +5,14 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 
-test('PStudio Cloud client parses and targets the deployed API origin', () => {
+test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
   assert.doesNotThrow(() => new vm.Script(source, { filename: 'pstudio_cloud.js' }));
-  assert.match(source, /https:\/\/pstudio-cloud\.sabu66641\.workers\.dev/);
+  assert.match(source, /const API='\\/cloud-api'/);
+  assert.doesNotMatch(source, /https:\\/\\/pstudio-cloud\\.sabu66641\\.workers\\.dev/);
   assert.match(source, /credentials:'include'/);
   assert.match(source, /X-CSRF-Token/);
+  assert.match(source, /v1\\/auth\\/oauth\\/exchange/);
+  assert.match(source, /pstudio_oauth_code/);
 });
 
 test('cloud client exposes account registration, login, logout and project synchronization', () => {
