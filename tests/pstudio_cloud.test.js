@@ -23,6 +23,24 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
   }
 });
 
+test('OAuth provider buttons remain visible and expose missing configuration', () => {
+  assert.match(source, /const supported=new Set\(\['google','github'\]\)/);
+  assert.match(source, /button\.disabled=supported\.has\(provider\)&&!available/);
+  assert.match(source, /GitHub Client ID \/ Client Secret/);
+  assert.match(source, /container\.hidden=false/);
+});
+
+test('OAuth session remains authenticated when project-list refresh fails', () => {
+  const start=source.indexOf('async function refreshSession(){');
+  const end=source.indexOf('\nfunction panel()',start);
+  assert.ok(start>=0&&end>start);
+  const refresh=source.slice(start,end);
+  assert.ok(refresh.indexOf("await api('/v1/auth/me')")<refresh.indexOf('showUser(d.user)'));
+  assert.ok(refresh.indexOf('showUser(d.user)')<refresh.indexOf('await refreshProjects()'));
+  assert.match(refresh,/catch\(error\)\{status\('ログインは完了していますが、プロジェクト一覧を取得できませんでした。'/);
+  assert.match(refresh,/return true;/);
+});
+
 test('cloud client exposes account registration, login, logout and project synchronization', () => {
   for (const route of [
     '/v1/auth/register', '/v1/auth/login', '/v1/auth/me', '/v1/auth/logout',
