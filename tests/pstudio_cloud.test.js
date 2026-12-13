@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-intent-v3'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-verified-oauth-register-v4'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -24,9 +24,10 @@ test('PStudio Cloud client uses the same-origin proxy and preserves session prot
 });
 
 test('Google and GitHub OAuth buttons stay visible without diagnostic UI', () => {
-  assert.match(source, /button\.hidden=provider!=='google'&&provider!=='github'/);
-  assert.match(source, /button\.disabled=false/);
-  assert.match(source, /container\.hidden=false/);
+  assert.ok(source.includes("api('/v1/auth/providers')"));
+  assert.match(source, /button\.hidden=!configured/);
+  assert.match(source, /button\.disabled=!configured/);
+  assert.match(source, /container\.hidden=!buttons\.some/);
   assert.doesNotMatch(source, /GitHubボタンは表示されていますが、Cloud側で/);
   assert.doesNotMatch(source, /ログイン方法の設定状態を取得できませんでした/);
 });
@@ -67,7 +68,22 @@ test('cloud client does not embed credentials and explains missing email sender 
 
 test('Google and GitHub OAuth actions preserve the selected account mode', () => {
   assert.ok(source.includes("const intent=mode==='register'?'register':'login'"));
-  assert.ok(source.includes("'&intent='+intent"));
+  assert.ok(source.includes("new URLSearchParams({return_to:window.location.origin,intent})"));
   assert.ok(source.includes("setMode(new URLSearchParams(window.location.search).get('intent'))"));
   assert.ok(source.includes("registering?'で新規登録':'でログイン'"));
+});
+
+
+test('OAuth registration sends the entered email and preserves register intent', () => {
+  assert.ok(source.includes("if(intent==='register'){const email=byId('pstudio-cloud-email').value.trim()"));
+  assert.ok(source.includes("params.set('email',email)"));
+  assert.ok(source.includes("result==='verification_sent'"));
+  assert.ok(source.includes('registration_email_required'));
+});
+
+
+test('OAuth provider buttons reflect configured providers and use correct labels', () => {
+  assert.ok(source.includes("api('/v1/auth/providers')"));
+  for (const provider of ['google','github','x','discord']) assert.ok(source.includes(provider+':'));
+  assert.ok(source.includes("button.hidden=!configured"));
 });
