@@ -1,10 +1,10 @@
 (() => {
 'use strict';
 const API='/cloud-api';
-const LINK_KEY='pstudio-cloud-link-v1', OWNER_KEY='pstudio-cloud-owner-v1', LOCAL_PROJECT_KEY='pstudio-project-v2';
+const LINK_KEY='pstudio-cloud-link-v1', OWNER_KEY='pstudio-cloud-owner-v1', LOCAL_PROJECT_KEY='pstudio-project-v2', SYNC_PAUSE_KEY='pstudio-cloud-sync-paused-v1';
 const CHUNK=1500000, MAX_ARCHIVE=64*1024*1024, SYNC_DEBOUNCE_MS=1800;
 let csrf='', busy=false, selectedId='', currentUser=null, oauthTicket='';
-let cloudProjects=[], syncTimer=0, syncInFlight=null, syncPending=false, syncSuppressed=0, syncFailureCount=0, accountSyncReady=false, accountSwitchBlocked=false;
+let cloudProjects=[], syncTimer=0, syncInFlight=null, syncPending=false, syncSuppressed=0, syncFailureCount=0, accountSyncReady=false, accountSwitchBlocked=false, syncDeletionPaused=false;
 const byId=id=>document.getElementById(id);
 const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const rawLinkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
@@ -40,6 +40,8 @@ async function api(path,options={}){
    REGISTER_EMAIL_SEND:'認証メールを送信できませんでした。認証メールを再送してください。',
    REVISION_CONFLICT:'クラウド側で更新されています。先に最新データを読み込んでください。',
    PROJECT_DOCUMENT_TOO_LARGE:'プロジェクト情報が大きすぎます。画像・音声を整理してください。',
+   CLOUD_STORAGE_LIMIT:'Cloudアカウント全体の暫定保存上限180 MBに達しました。不要なCloudプロジェクトを削除してください。端末内データは保持されています。',
+   PROJECT_LIMIT_REACHED:'Cloudプロジェクトはアカウントごとに最大20件です。不要なプロジェクトを削除してください。',
    RATE_LIMITED:'試行回数の上限です。しばらく待ってください。'
   };
   throw new Error(messages[code]||('クラウドAPIエラー: '+(code||response.status)));
@@ -94,6 +96,7 @@ async function saveCloud(options={}){
  const silent=options.silent===true,forceNew=options.forceNew===true;
  if(!currentUser)throw new Error('Cloudへの保存にはログインが必要です。通常のエディタ機能はそのまま利用できます。');
  if(accountSwitchBlocked)throw new Error('端末内データの所有アカウントが異なるため、自動保存を停止しています。先にローカルバックアップを作成してください。');
+ if(syncDeletionPaused&&silent)throw new Error('Cloudプロジェクト削除後の自動同期を停止しています。保存または復元操作で再開してください。');
  const snap=await snapshot(), saved=forceNew?{}:linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0, previous=null;
  if(pid){try{previous=await api('/v1/projects/'+pid);}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;previous=null;}else throw e;}}
  if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;saveLink({projectId:pid,revision,dirty:true,createdAt:Date.now()});}
@@ -118,7 +121,7 @@ async function saveCloud(options={}){
   throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');
  }
  const updated=await api('/v1/projects/'+pid,{method:'PUT',json:{document:documentData,revision}});
- saveLink({projectId:pid,revision:updated.revision,syncHash,savedAt:Date.now(),dirty:false});selectedId=pid;
+ saveLink({projectId:pid,revision:updated.revision,syncHash,savedAt:Date.now(),dirty:false});selectedId=pid;syncDeletionPaused=false;localStorage.removeItem(SYNC_PAUSE_KEY);
  const previousKeys=new Set(Object.values(previous?.document?.cloudAssetKeys||{}).map(item=>item?.key).filter(Boolean));
  const nextKeys=new Set(Object.values(keys).map(item=>item.key));
  for(const oldKey of previousKeys){if(!nextKeys.has(oldKey)){try{await api('/v1/projects/'+pid+'/assets/'+oldKey,{method:'DELETE'});}catch(error){console.warn('[PStudio Cloud] Replaced asset cleanup deferred:',error.message||error);}}}
@@ -158,7 +161,7 @@ async function restoreCloud(pid,options={}){
   catch(languageError){console.warn('[PStudio Cloud] Language preference could not be applied:',languageError);try{localStorage.setItem('pstudio-language',restoredLanguage);}catch(_){}}
   finally{syncSuppressed--;}
  }
- saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;
+ saveLink({projectId:pid,revision:result.revision,restoredAt:Date.now(),savedAt:Date.now(),dirty:false});selectedId=pid;syncDeletionPaused=false;localStorage.removeItem(SYNC_PAUSE_KEY);
  if(!silent)status('Cloudプロジェクトを復元しました。');
  return true;
 }
@@ -170,12 +173,28 @@ async function refreshProjects(){
  if(preferred&&[...select.options].some(o=>o.value===preferred))select.value=preferred;
  selectedId=select.value||'';
 }
+async function deleteCloudProject(){
+ if(!currentUser)throw new Error('Cloudプロジェクトの削除にはログインが必要です。');
+ const pid=selectedId||byId('pstudio-cloud-project-list')?.value||'';
+ if(!pid)throw new Error('削除するCloudプロジェクトを選択してください。');
+ const project=cloudProjects.find(item=>item.id===pid);
+ const name=project?.name||'選択したプロジェクト';
+ const confirmText='Cloud上の「'+name+'」を削除します。端末内のプロジェクト・コード・アセットは削除されません。この操作はCloud側では元に戻せません。';
+ const accepted=typeof showPStudioConfirm==='function'?await showPStudioConfirm('Cloudプロジェクトを削除しますか？',confirmText,'Cloudから削除'):window.confirm(confirmText);
+ if(!accepted)return;
+ const linked=linkState().projectId===pid;
+ await api('/v1/projects/'+pid,{method:'DELETE'});
+ if(linked){localStorage.removeItem(LINK_KEY);localStorage.setItem(SYNC_PAUSE_KEY,currentUser.id);syncDeletionPaused=true;syncPending=false;clearTimeout(syncTimer);syncTimer=0;}
+ selectedId='';await refreshProjects();
+ status(linked?'Cloudから削除しました。端末内データは保持しています。自動同期は一時停止しました。':'Cloudプロジェクトを削除しました。端末内データには影響ありません。');
+}
 function showUser(user){
  const previousId=currentUser?.id||'';
  currentUser=user||null;
  if(previousId!==(currentUser?.id||'')){
   accountSyncReady=false;syncPending=false;clearTimeout(syncTimer);syncTimer=0;syncFailureCount=0;
  }
+ syncDeletionPaused=!!currentUser&&localStorage.getItem(SYNC_PAUSE_KEY)===currentUser.id;
  if(!currentUser){clearTimeout(syncTimer);syncTimer=0;syncPending=false;}
  const signed=!!user;
  byId('pstudio-cloud-auth')?.toggleAttribute('hidden',signed);
@@ -218,13 +237,13 @@ async function prepareAccountState(){
  accountSwitchBlocked=false;return true;
 }
 function scheduleAutoSync(){
- if(syncSuppressed||!currentUser||!accountSyncReady||accountSwitchBlocked)return;
+ if(syncSuppressed||!currentUser||!accountSyncReady||accountSwitchBlocked||syncDeletionPaused)return;
  syncPending=true;
  const saved=linkState();saveLink({...saved,dirty:true,dirtyAt:Date.now()});
  clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),SYNC_DEBOUNCE_MS);
 }
 async function flushAutoSync(){
- if(!syncPending||!currentUser||!accountSyncReady||accountSwitchBlocked)return;
+ if(!syncPending||!currentUser||!accountSyncReady||accountSwitchBlocked||syncDeletionPaused)return;
  if(busy||syncInFlight){clearTimeout(syncTimer);syncTimer=setTimeout(()=>flushAutoSync(),1000);return;}
  syncPending=false;
  syncInFlight=(async()=>{
@@ -244,6 +263,8 @@ async function syncAccountOnLogin(){
  if(!currentUser)return;
  if(!await prepareAccountState())return;
  accountSyncReady=true;
+ if(localStorage.getItem(SYNC_PAUSE_KEY)===currentUser.id){syncDeletionPaused=true;status('Cloudプロジェクトを削除したため自動同期を停止しています。ローカルデータは残っています。保存または既存プロジェクトの復元で同期を再開できます。');return;}
+ syncDeletionPaused=false;
  const saved=linkState(),hasLocal=localProjectHasUserContent();
  if(saved.projectId){
   const remote=await api('/v1/projects/'+saved.projectId);
@@ -337,7 +358,7 @@ function panel(){
  '<button type="button" data-pstudio-oauth="discord" aria-label="Discordでログイン" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#7289da" d="M19.7 5.1a18 18 0 0 0-4.4-1.4l-.5 1a16.7 16.7 0 0 0-5.6 0l-.5-1a18 18 0 0 0-4.4 1.4C1.5 9.2.7 13.2 1.1 17.2a18 18 0 0 0 5.4 2.7l1.2-2a11 11 0 0 1-1.9-.9l.5-.4a12.8 12.8 0 0 0 11.4 0l.5.4a11 11 0 0 1-1.9.9l1.2 2a18 18 0 0 0 5.4-2.7c.5-4.7-.8-8.7-3.2-12.1ZM8.8 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></button>'+
  '</div>'+
  '</section>'+
- '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div></section>'+
+ '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">自動保存・ログイン時の復元に対応しています。暫定上限はアカウント合計180 MB、Cloudプロジェクトは最大20件です。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button><button id="pstudio-cloud-delete" data-pstudio-cloud-action type="button">Cloudから削除</button></div></section>'+
  '</div></section>';
  document.body.appendChild(backdrop);
  const menu=document.createElement('div');menu.className='pstudio-account-menu';menu.id='pstudio-account-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.innerHTML='<div class="pstudio-account-menu-head" id="pstudio-account-menu-user"></div><button type="button" role="menuitem" id="pstudio-account-menu-settings">アカウント設定</button><button type="button" role="menuitem" class="danger" id="pstudio-account-menu-logout">ログアウト</button>';document.body.appendChild(menu);
@@ -375,6 +396,7 @@ function panel(){
  byId('pstudio-cloud-save').addEventListener('click',()=>run(saveCloud));
  byId('pstudio-cloud-restore').addEventListener('click',()=>run(async()=>{const id=byId('pstudio-cloud-project-list').value;if(!id)throw new Error('復元するプロジェクトを選択してください。');await restoreCloud(id);}));
  byId('pstudio-cloud-refresh').addEventListener('click',()=>run(refreshProjects));
+ byId('pstudio-cloud-delete').addEventListener('click',()=>run(deleteCloudProject));
 
  byId('pstudio-cloud-project-list').addEventListener('change',e=>selectedId=e.target.value||'');
  backdrop.querySelectorAll('[data-pstudio-oauth]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.pstudioOauth;const intent=mode==='register'?'register':'login';const params=new URLSearchParams({return_to:window.location.origin,intent});window.location.assign(API+'/v1/auth/oauth/'+encodeURIComponent(provider)+'?'+params.toString());}));
