@@ -8,7 +8,7 @@ const template = fs.readFileSync('templates/index.html', 'utf8');
 const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v10'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v11'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -190,4 +190,13 @@ test('local edits remain marked dirty even if initial Cloud synchronization is u
   assert.ok(start>=0&&end>start);
   assert.ok(block.indexOf('syncPending=true')<block.indexOf('if(!accountSyncReady)return'));
   assert.ok(block.includes("saveLink({...saved,dirty:true,dirtyAt:Date.now()})"));
+});
+
+test('first-login restore checks live in-memory state and unsaved editor text before replacing a workspace', () => {
+  assert.ok(source.includes("const liveFiles=typeof projectFiles!=='undefined'"));
+  assert.ok(source.includes("JSON.stringify(liveFiles)!==JSON.stringify(data.files)"));
+  assert.ok(source.includes("JSON.stringify(liveAssets)!==JSON.stringify(data.assets)"));
+  assert.ok(source.includes("JSON.stringify(liveObjects)!==JSON.stringify(data.objects)"));
+  assert.ok(source.includes("String(codeEditor.value??'')!==String(activeFile.content??'')"));
+  assert.ok(source.includes("storedRaw=localStorage.getItem(LOCAL_PROJECT_KEY)"));
 });
