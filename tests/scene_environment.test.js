@@ -74,8 +74,8 @@ test('GENESIS Inspector uses fixed named presets with weather and wind, not a ma
   for(const token of ['genesis-time-of-day','genesis-auto-cycle','setGenesisEnvironmentTime','setGenesisEnvironmentAutoCycle']){
     assert.equal(html.includes(token),false,token+' must not be exposed');
   }
-  assert.match(html,/timeOfDay:presetTime/);
-  assert.match(html,/timeScale:0/);
+  assert.match(html,/timeOfDay:clamp\(source\.timeOfDay,0,24,presetTime\)/);
+  assert.match(html,/timeScale:clamp\(source\.timeScale,0,100,0\)/);
   for(const token of [
     'setGenesisEnvironment:config=>','setImmediate(config||{})','getGenesisEnvironment:',
     'function applyGenesisLiveLighting','function updateGenesisRainParticles'
