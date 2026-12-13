@@ -82,7 +82,7 @@ async function snapshot(){
  if(window.PStudioEngine?.isRunning?.())throw new Error('Playを停止してから同期してください。');
  syncSuppressed++;
  try{
-  if(typeof saveActiveProjectFile==='function')saveActiveProjectFile(false);
+  if(typeof saveActiveProjectFile==='function'){if(saveActiveProjectFile(false)===false)throw new Error('端末内への保存に失敗したため、Cloud同期を中止しました。');}
   else if(typeof persistProject==='function'&&persistProject()===false)throw new Error('端末内への保存に失敗したため、Cloud同期を中止しました。');
   return {files:JSON.parse(JSON.stringify(projectFiles)),assets:JSON.parse(JSON.stringify(projectAssets)),objects:JSON.parse(JSON.stringify(sceneObjects)),environment:JSON.parse(JSON.stringify(sceneEnvironment)),tileMaps:window.PStudio2D?.serializeTileMaps?.()||[],active:activeProjectFile};
  }finally{syncSuppressed--;}
@@ -93,14 +93,14 @@ async function saveCloud(options={}){
  if(accountSwitchBlocked)throw new Error('端末内データの所有アカウントが異なるため、自動保存を停止しています。先にローカルバックアップを作成してください。');
  const snap=await snapshot(), saved=forceNew?{}:linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0, previous=null;
  if(pid){try{previous=await api('/v1/projects/'+pid);if(previous.revision!==revision)throw new Error('REVISION_CONFLICT');}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;previous=null;}else if(String(e.message||e).includes('REVISION_CONFLICT'))throw new Error('別の端末でCloudデータが更新されています。未同期の端末データは変更せず、競合を解決するまで上書きしません。');else throw e;}}
- if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
+ if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;saveLink({projectId:pid,revision,dirty:true,createdAt:Date.now()});}
  const keys={}, binaryAssets=[];let totalAssetBytes=0;
  for(const asset of snap.assets){
   if(!asset||typeof asset.name!=='string')throw new Error('アセット情報に不正な項目があります。同期を中止しました。');
   let blob=null;
   if(asset.kind==='model'){blob=await window.PStudioAssetStore?.get?.(asset.name);if(!blob)throw new Error('モデル「'+asset.name+'」の端末内データがありません。元データを削除せず同期を中止しました。');}
   else if(typeof asset.data==='string'&&asset.data.startsWith('data:')){const r=await fetch(asset.data);if(!r.ok)throw new Error('画像・音声データを読み取れません。');blob=await r.blob();}
-  if(!blob)continue;
+  if(!blob)throw new Error('アセット「'+asset.name+'」の保存形式を確認できません。未対応データを省略せず同期を中止しました。');
   totalAssetBytes+=blob.size;if(totalAssetBytes>45*1024*1024)throw new Error('現在のCloud保存上限はプロジェクト内アセット合計45 MBです。端末内データは保持され、Cloud側は更新していません。');
   const key=await hashBlob(blob);await uploadBlob(pid,key,blob);
   keys[asset.name]={key,type:blob.type||asset.mime||'application/octet-stream',size:blob.size,kind:asset.kind};
@@ -180,14 +180,14 @@ function localProjectHasUserContent(){
  };
  const files=data.files&&typeof data.files==='object'?data.files:{};
  if(Object.keys(files).some(name=>!Object.prototype.hasOwnProperty.call(defaultFiles,name)))return true;
- for(const [name,content] of Object.entries(defaultFiles))if(String(files[name]?.content??'')!==content)return true;
+ for(const [name,content] of Object.entries(defaultFiles))if(name!=='main.scene'&&String(files[name]?.content??'')!==content)return true;
  if(data.active&&data.active!=='main.ps')return true;
  const objects=Array.isArray(data.objects)?data.objects:[];
  const defaults=[['player','Player',160,210,0,0,0,64,64,'player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,56,56,'enemy.ps','#a1a1aa','circle']];
  const projection=objects.map(o=>[o.id,o.name,o.x,o.y,o.z||0,o.rotationX||0,o.rotationY||0,o.rotationZ||0,o.w,o.h,o.script||'',o.color||'',o.shape||'']);
  if(JSON.stringify(projection)!==JSON.stringify(defaults))return true;
  const env=data.environment||{};
- if((env.preset||'day')!=='day'||(env.weather||'clear')!=='clear'||Number(env.weatherIntensity||0)!==0)return true;
+ if((env.preset||'day')!=='day'||Number(env.timeOfDay??12)!==12||Number(env.timeScale||0)!==0||(env.weather||'clear')!=='clear'||Number(env.weatherIntensity||0)!==0||Number(env.windSpeed??.35)!==.35||JSON.stringify(env.windDirection||[1,0])!==JSON.stringify([1,0])||Number(env.transitionSeconds??2.4)!==2.4||Number(env.windTransitionSeconds??1.6)!==1.6)return true;
  return false;
 }
 async function prepareAccountState(){
