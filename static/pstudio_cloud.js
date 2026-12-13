@@ -4,7 +4,7 @@ const API='https://pstudio-cloud.sabu66641.workers.dev';
 const LINK_KEY='pstudio-cloud-link-v1', CHUNK=1500000, MAX_ARCHIVE=64*1024*1024;
 let csrf='', busy=false, selectedId='';
 const byId=id=>document.getElementById(id);
-const status=value=>{const n=byId('pstudio-cloud-status');if(n)n.textContent=String(value||'');};
+const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const linkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
 const saveLink=value=>localStorage.setItem(LINK_KEY,JSON.stringify(value));
 async function api(path,options={}){
@@ -137,11 +137,14 @@ function panel(){
  .pstudio-account-dialog input::placeholder{color:#687789}.pstudio-account-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
  .pstudio-account-actions button{min-height:38px;padding:0 13px;border:1px solid #465466;border-radius:8px;background:#293544;color:#edf2f8;font-size:12px;font-weight:650}
  .pstudio-account-actions .primary{border-color:#f1f5f9;background:#e7e9ed;color:#171b22}
- .pstudio-account-primary{width:100%;height:42px!important;margin-top:18px}
+ .pstudio-account-primary{display:flex;width:100%;height:42px;margin-top:18px;align-items:center;justify-content:center;border:1px solid #f4f4f5;border-radius:8px;background:#e8eaed;color:#17191e;font-size:13px;font-weight:750;letter-spacing:.01em;box-shadow:0 1px 2px #0003;transition:background .14s ease,transform .14s ease}
+ .pstudio-account-primary:hover{background:#fff;color:#090b0f}.pstudio-account-primary:active{transform:translateY(1px)}.pstudio-account-primary:disabled{opacity:.62}
+ .pstudio-account-resend{display:block;margin:10px 0 0 auto;padding:2px 0;border:0;background:transparent;color:#b8c4d2;font-size:11px;font-weight:600;text-decoration:underline;text-decoration-color:#657386;text-underline-offset:3px}
+ .pstudio-account-resend:hover{color:#fff}
  .pstudio-account-divider{height:1px;margin:22px 0;background:#35404e}
  .pstudio-account-section-title{margin:0 0 5px;font-size:14px;font-weight:700}.pstudio-account-muted{margin:0;color:#9eacbd;font-size:11px}
  .pstudio-account-user{margin:12px 0;padding:11px 12px;border:1px solid #354354;border-radius:9px;background:#111923;color:#e4ebf3;font-size:12px;overflow-wrap:anywhere}
- .pstudio-account-status{margin-top:16px;padding:10px 12px;border:1px solid #394657;border-radius:8px;background:#111923;color:#cbd5e1;font-size:12px;overflow-wrap:anywhere}
+ .pstudio-account-status{margin:0 0 14px;padding:10px 12px;border:1px solid #394657;border-radius:8px;background:#111923;color:#cbd5e1;font-size:12px;overflow-wrap:anywhere}
  .pstudio-account-note{margin:12px 0 0;color:#8f9daf;font-size:11px;line-height:1.6}
  .pstudio-account-dialog [hidden]{display:none!important}
  @media(max-width:520px){.pstudio-account-backdrop{padding:10px;align-items:end}.pstudio-account-dialog{max-height:calc(100dvh - 20px);border-radius:15px 15px 10px 10px}.pstudio-account-head{padding:17px 18px 14px}.pstudio-account-body{padding:18px}.pstudio-account-title{font-size:17px}}
@@ -153,25 +156,25 @@ function panel(){
  backdrop.innerHTML='<section class="pstudio-account-dialog" role="dialog" aria-modal="true" aria-labelledby="pstudio-account-title">'+
  '<header class="pstudio-account-head"><div class="pstudio-account-brand"><div class="pstudio-account-mark" aria-hidden="true">P</div><div><div class="pstudio-account-eyebrow">PSTUDIO</div><h2 class="pstudio-account-title" id="pstudio-account-title">アカウント</h2></div></div><button class="pstudio-account-close" id="pstudio-account-close" type="button" aria-label="閉じる">×</button></header>'+
  '<div class="pstudio-account-body">'+
+ '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite" hidden></div>'+
  '<section id="pstudio-cloud-auth"><p class="pstudio-account-subtitle">PStudioのアカウントでサインインして、プロジェクトを複数の環境で利用できます。</p>'+
  '<div class="pstudio-account-tabs" role="tablist" aria-label="アカウント操作"><button id="pstudio-account-login-tab" type="button" role="tab" aria-selected="true">ログイン</button><button id="pstudio-account-register-tab" type="button" role="tab" aria-selected="false">新規登録</button></div>'+
- '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="12〜128文字" required><button class="pstudio-account-actions primary pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
- '<p class="pstudio-account-note" id="pstudio-account-auth-note">パスワードは12〜128文字です。新規登録にはメール認証が必要です。</p><button class="pstudio-account-actions" id="pstudio-cloud-resend" type="button">認証メールを再送</button></section>'+
+ '<button class="pstudio-account-resend" id="pstudio-cloud-resend" type="button">認証メールを再送</button>'+
+ '<form id="pstudio-account-form"><label for="pstudio-cloud-email">メールアドレス</label><input id="pstudio-cloud-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required><label for="pstudio-cloud-password">パスワード</label><input id="pstudio-cloud-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="12〜128文字" required><button class="pstudio-account-primary" id="pstudio-cloud-login" data-pstudio-cloud-action type="submit">ログイン</button></form>'+
+ '</section>'+
  '<section id="pstudio-cloud-workspace" hidden><p class="pstudio-account-section-title">アカウントにログイン中</p><div class="pstudio-account-user" id="pstudio-cloud-user"></div><div class="pstudio-account-divider"></div><p class="pstudio-account-section-title">プロジェクト同期</p><p class="pstudio-account-muted">PStudio Cloudに保存したプロジェクトを管理します。</p><label for="pstudio-cloud-project-list">保存済みプロジェクト</label><select id="pstudio-cloud-project-list"></select><div class="pstudio-account-actions"><button class="primary" id="pstudio-cloud-save" data-pstudio-cloud-action type="button">現在のプロジェクトを保存</button><button id="pstudio-cloud-restore" data-pstudio-cloud-action type="button">選択したプロジェクトを復元</button><button id="pstudio-cloud-refresh" data-pstudio-cloud-action type="button">一覧を更新</button></div><div class="pstudio-account-divider"></div><button id="pstudio-cloud-logout" data-pstudio-cloud-action type="button" class="pstudio-account-actions">ログアウト</button></section>'+
- '<div class="pstudio-account-status" id="pstudio-cloud-status" role="status" aria-live="polite">アカウントサービスに接続しています。</div>'+
- '<p class="pstudio-account-note">クラウド同期はローカル保存を置き換えません。大切なプロジェクトはローカルにもバックアップしてください。</p>'+
  '</div></section>';
  document.body.appendChild(backdrop);
- const trigger=document.createElement('button');trigger.type='button';trigger.className='header-action pstudio-account-trigger';trigger.id='pstudio-account-trigger';trigger.textContent='ログイン';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','pstudio-account-dialog');
+ const trigger=document.createElement('button');trigger.type='button';trigger.className='header-action primary pstudio-account-trigger';trigger.id='pstudio-account-trigger';trigger.textContent='ログイン';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','pstudio-account-dialog');
  trigger.addEventListener('click',()=>{backdrop.hidden=false;refreshSession();});
- document.querySelector('.project-backup-wrap')?.after(trigger);
+ document.querySelector('.mobile-menu')?.after(trigger);
  const close=()=>{backdrop.hidden=true;};
  byId('pstudio-account-close').addEventListener('click',close);
  backdrop.addEventListener('click',e=>{if(e.target===backdrop)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!backdrop.hidden)close();});
- const loginTab=byId('pstudio-account-login-tab'),registerTab=byId('pstudio-account-register-tab'),submit=byId('pstudio-cloud-login'),password=byId('pstudio-cloud-password'),note=byId('pstudio-account-auth-note');
+ const loginTab=byId('pstudio-account-login-tab'),registerTab=byId('pstudio-account-register-tab'),submit=byId('pstudio-cloud-login'),password=byId('pstudio-cloud-password'),resend=byId('pstudio-cloud-resend');
  let mode='login';
- const setMode=next=>{mode=next;const registering=mode==='register';loginTab.setAttribute('aria-selected',String(!registering));registerTab.setAttribute('aria-selected',String(registering));submit.textContent=registering?'アカウントを作成':'ログイン';password.autocomplete=registering?'new-password':'current-password';note.textContent=registering?'登録後、メール認証が必要です。送信元メールサービスが未設定の場合、登録は完了しません。':'パスワードは12〜128文字です。';};
+ const setMode=next=>{mode=next;const registering=mode==='register';loginTab.setAttribute('aria-selected',String(!registering));registerTab.setAttribute('aria-selected',String(registering));submit.textContent=registering?'アカウントを作成':'ログイン';password.autocomplete=registering?'new-password':'current-password';resend.hidden=registering;};
  loginTab.addEventListener('click',()=>setMode('login'));registerTab.addEventListener('click',()=>setMode('register'));
  byId('pstudio-cloud-resend').addEventListener('click',()=>run(async()=>{const email=byId('pstudio-cloud-email').value.trim();if(!email)throw new Error('メールアドレスを入力してください。');await api('/v1/auth/resend-verification',{method:'POST',json:{email}});status('認証が必要なアカウントの場合、確認メールを再送しました。受信トレイをご確認ください。');}));
  byId('pstudio-account-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
