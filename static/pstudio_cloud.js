@@ -442,7 +442,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.addEventListener('pstudio-project-persisted',scheduleAutoSync);
 window.addEventListener('pstudio-project-dirty',scheduleAutoSync);
 window.addEventListener('pstudio-language-changed',scheduleAutoSync);
-window.addEventListener('pstudio-quality-state-changed',scheduleAutoSync);
 window.addEventListener('pstudio-scene-overlays-changed',scheduleAutoSync);
 window.addEventListener('pstudio-asset-stored',scheduleAutoSync);
 window.addEventListener('pstudio-asset-removed',scheduleAutoSync);
