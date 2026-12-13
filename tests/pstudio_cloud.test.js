@@ -8,7 +8,7 @@ const template = fs.readFileSync('templates/index.html', 'utf8');
 const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v11'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v12'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -199,4 +199,15 @@ test('first-login restore checks live in-memory state and unsaved editor text be
   assert.ok(source.includes("JSON.stringify(liveObjects)!==JSON.stringify(data.objects)"));
   assert.ok(source.includes("String(codeEditor.value??'')!==String(activeFile.content??'')"));
   assert.ok(source.includes("storedRaw=localStorage.getItem(LOCAL_PROJECT_KEY)"));
+});
+
+test('Cloud sync detects document conflicts and validates document size before uploading any binary assets', () => {
+  const conflict=source.indexOf('if(previous&&previous.revision!==revision)');
+  const upload=source.indexOf('for(const item of preparedAssets)await uploadBlob(pid,item.key,item.blob)');
+  const create=source.indexOf("const created=await api('/v1/projects'");
+  const preflight=source.indexOf("if(documentBytes>1800000)");
+  assert.ok(conflict>=0&&upload>conflict);
+  assert.ok(create>conflict);
+  assert.ok(preflight>=0&&preflight<conflict);
+  assert.ok(source.includes("documentBytes=new TextEncoder().encode(JSON.stringify(documentData)).byteLength"));
 });
