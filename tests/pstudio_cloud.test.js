@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-cloud-same-origin-oauth-v2'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-provider-session-fix-v1'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
