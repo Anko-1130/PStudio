@@ -1847,10 +1847,10 @@ if(sourceOverrides){
 }
 return restored;});const active=typeof archive.project.active==='string'&&Object.prototype.hasOwnProperty.call(files,archive.project.active)?archive.project.active:Object.keys(files).find(name=>files[name].type==='ps');return{files,assets,objects,environment,tileMaps,active,binaries};}
 async function importProjectBackup(file){
- if(!file)return;
- if(window.PStudioEngine?.isRunning()){toast('ゲームを停止してからバックアップを読み込んでください');return;}
- if(file.size>PSTUDIO_BACKUP_LIMIT){toast('バックアップは64 MB以下にしてください');return;}
- if(!await showPStudioConfirm('現在のプロジェクトを置き換えますか？','読み込むと、現在のファイル・アセット・シーンがバックアップの内容に置き換わります。必要なら先にバックアップを書き出してください。','読み込む'))return;
+ if(!file)return false;
+ if(window.PStudioEngine?.isRunning()){toast('ゲームを停止してからバックアップを読み込んでください');return false;}
+ if(file.size>PSTUDIO_BACKUP_LIMIT){toast('バックアップは64 MB以下にしてください');return false;}
+ if(!await showPStudioConfirm('現在のプロジェクトを置き換えますか？','読み込むと、現在のファイル・アセット・シーンがバックアップの内容に置き換わります。必要なら先にバックアップを書き出してください。','読み込む'))return false;
 
  const previousStorage=localStorage.getItem(PROJECT_KEY);
  const previousState={
@@ -1910,6 +1910,7 @@ async function importProjectBackup(file){
   updateCursor();
   toast('プロジェクトを復元しました');
   setOutput('Project backup restored successfully.','success');
+  return true;
  }catch(error){
   for(const name of touchedNames.reverse()){
    try{
@@ -1960,6 +1961,7 @@ async function importProjectBackup(file){
   const detail=error?.message||String(error);
   setOutput('Backup import failed: '+detail+(rollbackComplete?'\n元のプロジェクトは維持されています。':'\n警告: 自動復旧の一部に失敗しました。ブラウザを閉じず、現在の状態を確認してください。'),'error');
   toast(rollbackComplete?'読み込み失敗：元のプロジェクトを維持しました':'読み込み失敗：復旧状態を確認してください');
+  return false;
  }
 }
 
@@ -4055,6 +4057,7 @@ try {
 }
 </script>
 <script src="/static/pstudio_build.js?v=20261207-opfs-standalone-build-v1"></script>
+<script src="/static/pstudio_cloud.js?v=20261213-cloud-sync-v1"></script>
 
 
 
