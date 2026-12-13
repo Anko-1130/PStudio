@@ -216,12 +216,41 @@ function showUser(user){
 }
 
 function localProjectHasUserContent(){
- let data=null;try{data=JSON.parse(localStorage.getItem(LOCAL_PROJECT_KEY)||'null');}catch(_){return true;}
- if(!data||typeof data!=='object')return false;
+ let data=null,storedRaw=null;
+ try{storedRaw=localStorage.getItem(LOCAL_PROJECT_KEY);data=storedRaw?JSON.parse(storedRaw):null;}
+ catch(_){return true;}
+ const clone=value=>JSON.parse(JSON.stringify(value));
+ const liveFiles=typeof projectFiles!=='undefined'&&projectFiles&&typeof projectFiles==='object'?projectFiles:null;
+ const liveAssets=typeof projectAssets!=='undefined'&&Array.isArray(projectAssets)?projectAssets:null;
+ const liveObjects=typeof sceneObjects!=='undefined'&&Array.isArray(sceneObjects)?sceneObjects:null;
+ const liveEnvironment=typeof sceneEnvironment!=='undefined'&&sceneEnvironment&&typeof sceneEnvironment==='object'?sceneEnvironment:null;
+ const liveActive=typeof activeProjectFile==='string'?activeProjectFile:null;
+ let liveTileMaps=null;
+ try{liveTileMaps=window.PStudio2D?.serializeTileMaps?.();}catch(_){return true;}
+ if(!data){
+  if(storedRaw!==null)return true;
+  data={
+   files:liveFiles?clone(liveFiles):{},
+   assets:liveAssets?clone(liveAssets):[],
+   objects:liveObjects?clone(liveObjects):[],
+   environment:liveEnvironment?clone(liveEnvironment):{preset:'day',timeOfDay:12,timeScale:0,weather:'clear',weatherIntensity:0,windDirection:[1,0],windSpeed:.35,transitionSeconds:2.4,windTransitionSeconds:1.6},
+   tileMaps:Array.isArray(liveTileMaps)?clone(liveTileMaps):[],
+   active:liveActive||'main.ps'
+  };
+ }
+ if(!data||typeof data!=='object')return true;
  if(!Array.isArray(data.assets)||!Array.isArray(data.objects)||!Array.isArray(data.tileMaps))return true;
+ if(liveFiles&&JSON.stringify(liveFiles)!==JSON.stringify(data.files))return true;
+ if(liveAssets&&JSON.stringify(liveAssets)!==JSON.stringify(data.assets))return true;
+ if(liveObjects&&JSON.stringify(liveObjects)!==JSON.stringify(data.objects))return true;
+ if(liveEnvironment&&JSON.stringify(liveEnvironment)!==JSON.stringify(data.environment))return true;
+ if(Array.isArray(liveTileMaps)&&JSON.stringify(liveTileMaps)!==JSON.stringify(data.tileMaps))return true;
+ if(liveActive&&liveActive!==data.active)return true;
+ const activeFile=liveFiles?.[liveActive||'']||data.files?.[data.active||''];
+ if(typeof codeEditor!=='undefined'&&codeEditor&&activeFile&&['ps','python'].includes(activeFile.type)&&String(codeEditor.value??'')!==String(activeFile.content??''))return true;
  const stateFields=new Set(['files','assets','objects','environment','tileMaps','active']);
  if(Object.keys(data).some(key=>!stateFields.has(key)))return true;
- if((data.assets||[]).length||(data.tileMaps||[]).length)return true;
+ if(data.assets.length||data.tileMaps.length)return true;
  const defaultFiles={
   'main.ps':'ps "Hello, PStudio"\n',
   'player.ps':'x = 160\ny = 210\ndraw_rect(x, y, 64, 64)\n',
@@ -230,9 +259,12 @@ function localProjectHasUserContent(){
  };
  const files=data.files&&typeof data.files==='object'?data.files:{};
  if(Object.keys(files).some(name=>!Object.prototype.hasOwnProperty.call(defaultFiles,name)))return true;
- for(const [name,content] of Object.entries(defaultFiles)){const file=files[name];if(!file||typeof file!=='object'||(file.type!==(name==='main.scene'?'scene':'ps'))||(name!=='main.scene'&&String(file.content??'')!==content)||file.locked===true||Object.keys(file).some(key=>!['type','content','locked'].includes(key)))return true;}
+ for(const [name,content] of Object.entries(defaultFiles)){
+  const file=files[name];
+  if(!file||typeof file!=='object'||file.type!==(name==='main.scene'?'scene':'ps')||(name!=='main.scene'&&String(file.content??'')!==content)||file.locked===true||Object.keys(file).some(key=>!['type','content','locked'].includes(key)))return true;
+ }
  if(data.active&&data.active!=='main.ps')return true;
- const objects=Array.isArray(data.objects)?data.objects:[];
+ const objects=data.objects;
  const knownObjectFields=new Set(['id','name','x','y','z','rotationX','rotationY','rotationZ','w','h','sprite','script','color','shape']);
  if(objects.some(o=>!o||typeof o!=='object'||Object.keys(o).some(key=>!knownObjectFields.has(key))))return true;
  const defaults=[['player','Player',160,210,0,0,0,0,64,64,'','player.ps','#d1d5db','rect'],['enemy','Enemy',620,210,0,0,0,0,56,56,'','enemy.ps','#a1a1aa','circle']];
