@@ -16,6 +16,7 @@ DEFAULT_ALLOWED_ORIGINS = {
     "https://pstudio.onrender.com",
 }
 ALLOWED_METHODS = {"GET", "POST", "PUT", "DELETE", "OPTIONS"}
+CLOUD_USER_AGENT = "PStudio-Cloud/1.0 (+https://pstudio-engine.abrdns.com)"
 FORWARDED_REQUEST_HEADERS = (
     "Accept",
     "Content-Type",
@@ -89,6 +90,11 @@ def register_cloud_proxy(app):
             value = request.headers.get(name)
             if value:
                 headers[name] = value
+
+        # This request originates from PStudio's server, not the user's browser.
+        # Identify the application explicitly to avoid urllib's default User-Agent
+        # being classified as a non-browser client by workers.dev Browser Integrity.
+        headers["User-Agent"] = CLOUD_USER_AGENT
 
         body = request.get_data(cache=False)
         upstream_request = Request(

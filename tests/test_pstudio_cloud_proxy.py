@@ -67,6 +67,33 @@ class PStudioCloudProxyTests(unittest.TestCase):
         self.assertEqual(sent.get_header("Origin"), "https://pstudio-engine.abrdns.com")
         self.assertTrue(upstream.closed)
 
+    def test_uses_descriptive_application_user_agent_for_oauth_navigation(self):
+        browser_user_agent = (
+            "Mozilla/5.0 (Linux; Android 9; SO-01K) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/138.0.0.0 Mobile Safari/537.36"
+        )
+        upstream = FakeUpstreamResponse(
+            status=302,
+            headers=FakeHeaders(
+                {"Location": "https://github.com/login/oauth/authorize"}
+            ),
+            body=b"",
+        )
+        with patch("pstudio_cloud_proxy._open_upstream", return_value=upstream) as opened:
+            response = self.client.get(
+                "/cloud-api/v1/auth/oauth/github?return_to=https%3A%2F%2Fpstudio-engine.abrdns.com",
+                headers={"User-Agent": browser_user_agent},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        sent = opened.call_args.args[0]
+        self.assertEqual(
+            sent.get_header("User-agent"),
+            "PStudio-Cloud/1.0 (+https://pstudio-engine.abrdns.com)",
+        )
+        self.assertNotEqual(sent.get_header("User-agent"), browser_user_agent)
+
     def test_preserves_oauth_redirect_instead_of_following_it(self):
         upstream = FakeUpstreamResponse(
             status=302,
