@@ -59,7 +59,7 @@ async function snapshot(){
 }
 async function saveCloud(){
  const snap=await snapshot(), saved=linkState();let pid=saved.projectId||'', revision=Number(saved.revision)||0;
- if(pid){try{const old=await api('/v1/projects/'+pid);revision=old.revision;}catch(_){pid='';revision=0;}}
+ if(pid){try{const old=await api('/v1/projects/'+pid);if(old.revision!==revision)throw new Error('クラウド側で別の更新が検出されました。先に最新プロジェクトを復元してください。');}catch(e){if(String(e.message||e).includes('PROJECT_NOT_FOUND')){pid='';revision=0;}else throw e;}}
  if(!pid){const created=await api('/v1/projects',{method:'POST',json:{name:'PStudio Project',document:{format:'pstudio-cloud-project',version:1,files:{},assets:[],objects:[],environment:{preset:'day'},tileMaps:[],active:'main.ps',cloudAssetKeys:{},binaryAssets:[]}}});pid=created.id;revision=created.revision;}
  const keys={}, binaryAssets=[];let totalAssetBytes=0;
  for(const asset of snap.assets){
