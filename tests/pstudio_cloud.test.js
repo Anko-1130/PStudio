@@ -7,7 +7,7 @@ const source = fs.readFileSync('static/pstudio_cloud.js', 'utf8');
 const template = fs.readFileSync('templates/index.html', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with the proxy migration', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-buttons-visible-v2'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-oauth-intent-v3'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -63,4 +63,11 @@ test('cloud client does not embed credentials and explains missing email sender 
   assert.doesNotMatch(source, /RESEND_API_KEY\s*=\s*['"][^'"]+['"]/);
   assert.match(source, /EMAIL_PROVIDER_NOT_CONFIGURED/);
   assert.match(source, /送信元メールサービスが未設定/);
+});
+
+test('Google and GitHub OAuth actions preserve the selected account mode', () => {
+  assert.ok(source.includes("const intent=mode==='register'?'register':'login'"));
+  assert.ok(source.includes("'&intent='+intent"));
+  assert.ok(source.includes("setMode(new URLSearchParams(window.location.search).get('intent'))"));
+  assert.ok(source.includes("registering?'で新規登録':'でログイン'"));
 });
