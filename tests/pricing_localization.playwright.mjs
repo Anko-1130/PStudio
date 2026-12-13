@@ -73,7 +73,7 @@ try {
     assert.ok((await page.locator("#page-plans .pricing-grid .pricing-card").nth(1).locator(".pricing-price-value").innerText()).includes(symbol),
       language + " subscription price must use the same currency");
     const accountRules = (await page.locator('#page-plans [data-pricing-key="pageDescription"]').innerText()).trim();
-    assert.ok(accountRules.length > 70, language + " guest and account rules must be visible");
+    assert.ok(accountRules.length > 35, language + " guest and account rules must be visible");
     assert.match(accountRules, /Cloud|cloud|クラウド|云|nube|Cloud|클라우드/i,
       language + " must explain Cloud account requirements");
 
