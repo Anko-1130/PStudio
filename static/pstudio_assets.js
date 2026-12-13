@@ -188,6 +188,9 @@
     if (!blob || !Number.isFinite(Number(blob.size))) throw new TypeError('保存するアセットがBlob/Fileではありません。');
     const size = Number(blob.size) || 0;
     if (size > MAX_MODEL_BYTES) throw new Error('GLBは1GB以下にしてください。');
+    // Invalidate in-flight reads before storage mutation so an older Blob cannot
+    // repopulate the runtime cache while this asset is being replaced.
+    window.PStudioResources?.invalidatePending?.('binary-asset', key);
     await requestPersistentStorage();
     const previous = await readRecord(key);
     const estimate = await checkAvailableStorage(size, previous?.size || 0);
@@ -302,6 +305,8 @@
 
   async function remove(name) {
     const key = String(name);
+    // Invalidate before awaiting IndexedDB/OPFS so a late read cannot restore a removed asset.
+    window.PStudioResources?.invalidatePending?.('binary-asset', key);
     const record = await readRecord(key);
     await deleteRecord(key);
     if (record?.storage === 'opfs' && record.fileName) {
