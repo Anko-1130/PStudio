@@ -117,9 +117,12 @@ test('an invalidated lease cannot release a replacement resource with the same k
 
   assert.equal(staleLease.release(), false);
   assert.equal(api.stats().retainedCount, 1);
+  const currentResource = api.stats().resources.find(resource => resource.key === 'shared');
+  assert.equal(currentResource.refCount, 1, 'stale lease must not decrement the replacement refcount');
   assert.equal(api.get('model', 'shared').generation, 2);
   assert.equal(currentLease.release(), true);
   assert.equal(api.stats().retainedCount, 0);
+  assert.equal(api.stats().resources[0].refCount, 0);
 });
 
 test('failed loads are not cached and can be retried', async () => {
