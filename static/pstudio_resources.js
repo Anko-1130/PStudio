@@ -117,6 +117,7 @@
 
   function remove(type, key, options = {}) {
     const id = makeId(type, key);
+    invalidatePending(type, key);
     const record = records.get(id);
     if (!record) return false;
     if (record.refCount > 0 && options.force !== true) {
@@ -127,6 +128,22 @@
     return true;
   }
 
+  function invalidateEntry(id, entry, reason) {
+    if (!entry || entry.invalidated) return false;
+    entry.invalidated = true;
+    if (pending.get(id) === entry) pending.delete(id);
+    const error = new Error('Resource load invalidated: ' + entry.type + '/' + entry.key);
+    error.name = 'AbortError';
+    entry.rejectInvalidation(error);
+    emit('load-invalidated', { type: entry.type, key: entry.key, reason: reason || 'invalidated' });
+    return true;
+  }
+
+  function invalidatePending(type, key) {
+    const id = makeId(type, key);
+    return invalidateEntry(id, pending.get(id), 'explicit');
+  }
+
   async function getOrLoad(type, key, loader, options = {}) {
     if (typeof loader !== 'function') throw new TypeError('Resource loader must be a function.');
     const id = makeId(type, key);
@@ -135,19 +152,34 @@
       cached.lastUsed = ++sequence;
       return cached.value;
     }
-    if (pending.has(id)) return pending.get(id);
-    const promise = (async () => {
+    const active = pending.get(id);
+    if (active) return active.promise;
+    let rejectInvalidation;
+    const invalidated = new Promise((resolve, reject) => { rejectInvalidation = reject; });
+    const entry = {
+      type: String(type), key: String(key),
+      category: options.category === 'gpu' ? 'gpu' : 'cpu',
+      invalidated: false, promise: null, rejectInvalidation
+    };
+    const loadPromise = (async () => {
       const value = await loader();
+      if (entry.invalidated) {
+        const error = new Error('Resource load invalidated: ' + type + '/' + key);
+        error.name = 'AbortError';
+        throw error;
+      }
       if (value === undefined || value === null) return null;
       const raced = records.get(id);
       if (raced && !raced.disposed) return raced.value;
       register(type, key, value, options);
       emit('load', { type: String(type), key: String(key) });
       return value;
-    })().finally(() => {
-      if (pending.get(id) === promise) pending.delete(id);
+    })();
+    const promise = Promise.race([loadPromise, invalidated]).finally(() => {
+      if (pending.get(id) === entry) pending.delete(id);
     });
-    pending.set(id, promise);
+    entry.promise = promise;
+    pending.set(id, entry);
     return promise;
   }
 
@@ -192,6 +224,10 @@
   function clear(options = {}) {
     const category = options.category || null;
     const force = options.force === true;
+    for (const [id, entry] of [...pending.entries()]) {
+      if (category && entry.category !== category) continue;
+      invalidateEntry(id, entry, 'clear');
+    }
     let removed = 0;
     for (const record of [...records.values()]) {
       if (category && record.category !== category) continue;
@@ -235,7 +271,7 @@
   }
 
   window.PStudioResources = Object.freeze({
-    register, get, retain, release, remove, getOrLoad,
+    register, get, retain, release, remove, getOrLoad, invalidatePending,
     setBudget, trim, clear, stats, on,
     version: '1.0.0'
   });

@@ -113,3 +113,43 @@ test('failed loads are not cached and can be retried', async () => {
   assert.equal(value.ok, true);
   assert.equal(api.stats().resourceCount, 1);
 });
+
+
+test('invalidating an in-flight load rejects stale data and permits a fresh load', async () => {
+  const { api } = createManager();
+  let resolveStale;
+  const staleLoad = api.getOrLoad('asset', 'scene', () => new Promise(resolve => {
+    resolveStale = resolve;
+  }));
+
+  assert.equal(api.invalidatePending('asset', 'scene'), true);
+  assert.equal(api.stats().pendingCount, 0);
+  await assert.rejects(staleLoad, error => error?.name === 'AbortError');
+
+  const freshValue = { version: 'fresh' };
+  assert.equal(await api.getOrLoad('asset', 'scene', async () => freshValue), freshValue);
+  resolveStale({ version: 'stale' });
+  await Promise.resolve();
+
+  assert.equal(api.get('asset', 'scene'), freshValue);
+});
+
+test('clear invalidates pending loads only in the selected resource category', async () => {
+  const { api } = createManager();
+  let resolveCpu, resolveGpu;
+  const cpuLoad = api.getOrLoad('asset', 'cpu-pending', () => new Promise(resolve => {
+    resolveCpu = resolve;
+  }), { category: 'cpu' });
+  const gpuValue = { kind: 'gpu' };
+  const gpuLoad = api.getOrLoad('asset', 'gpu-pending', () => new Promise(resolve => {
+    resolveGpu = resolve;
+  }), { category: 'gpu' });
+
+  api.clear({ category: 'cpu' });
+  resolveCpu({ kind: 'stale-cpu' });
+  resolveGpu(gpuValue);
+
+  await assert.rejects(cpuLoad, error => error?.name === 'AbortError');
+  assert.equal(await gpuLoad, gpuValue);
+  assert.equal(api.get('asset', 'gpu-pending'), gpuValue);
+});
