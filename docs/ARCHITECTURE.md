@@ -64,7 +64,7 @@ Do not send a server request every frame. Preserve the division between server-s
 
 ### Shared infrastructure
 
-- `static/pstudio_events.js`: namespaced event dispatch and subscriptions.
+- `static/pstudio_events.js`: namespaced event dispatch and subscriptions. Once-fired and manually removed AbortSignal subscriptions detach their abort handler immediately, preventing completed listener registrations from retaining cleanup closures.
 - `static/pstudio_platform.js`: browser capability, storage and scheduling facade.
 - `static/pstudio_jobs.js`: cooperative asynchronous job queue. It is not a Web Worker pool; synchronous CPU work still blocks the main thread.
 - `static/pstudio_modules.js`: dependency-aware module registry. Most engine scripts are still loaded as core scripts, not dynamically unloaded modules.
