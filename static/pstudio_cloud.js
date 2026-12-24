@@ -5,6 +5,7 @@ const LINK_KEY='pstudio-cloud-link-v1', OWNER_KEY='pstudio-cloud-owner-v1', LOCA
 const CHUNK=1500000, MAX_ARCHIVE=64*1024*1024, SYNC_DEBOUNCE_MS=1800;
 let csrf='', busy=false, selectedId='', currentUser=null, oauthTicket='', showVerificationPanel=null, setAccountMode=null;
 let cloudProjects=[], syncTimer=0, syncInFlight=null, syncPending=false, syncSuppressed=0, syncFailureCount=0, accountSyncReady=false, accountSwitchBlocked=false, syncDeletionPaused=false;
+const verifiedRemoteAssets=new Set();
 const byId=id=>document.getElementById(id);
 const status=value=>{const n=byId('pstudio-cloud-status');if(n){n.textContent=String(value||'');n.hidden=!value;}};
 const rawLinkState=()=>{try{return JSON.parse(localStorage.getItem(LINK_KEY)||'{}')||{};}catch(_){return {};}};
@@ -60,26 +61,34 @@ async function uploadBlob(pid,key,blob){
  let manifest=null;
  try{manifest=await api(path);}
  catch(error){if(!String(error.message||error).includes('ASSET_NOT_FOUND'))throw error;}
- if(manifest?.complete===true&&manifest.size===blob.size)return;
+ if(manifest?.complete===true&&manifest.size===blob.size){
+  const cacheKey=currentUser.id+':'+pid+':'+key;
+  if(verifiedRemoteAssets.has(cacheKey))return;
+  try{await downloadBlob(pid,key);verifiedRemoteAssets.add(cacheKey);return;}
+  catch(error){if(error?.code!=='ASSET_INTEGRITY_FAILURE')throw error;}
+ }
  await api(path,{method:'PUT',json:{size:blob.size,chunkCount:count,contentType:blob.type||'application/octet-stream'}});
  for(let i=0;i<count;i++)await api(path+'/'+i,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob.slice(i*CHUNK,Math.min(blob.size,(i+1)*CHUNK))});
  const verified=await api(path);
  if(verified.complete!==true||verified.size!==blob.size||verified.uploadedChunks!==count)throw new Error('アセットのアップロード完了を確認できませんでした。端末内の元データは保持されています。');
+ verifiedRemoteAssets.add(currentUser.id+':'+pid+':'+key);
 }
+const assetIntegrityError=message=>Object.assign(new Error(message),{code:'ASSET_INTEGRITY_FAILURE'});
 async function downloadBlob(pid,key){
  const path='/v1/projects/'+pid+'/assets/'+key, m=await api(path);
- if(!m.complete||m.uploadedChunks!==m.chunkCount||!Number.isSafeInteger(m.size)||m.size<1||m.size>50*1024*1024||m.chunkCount!==Math.ceil(m.size/CHUNK))throw new Error('アセットの保存状態が不完全、または不正です。復元を中止しました。');
+ if(!m.complete||m.uploadedChunks!==m.chunkCount||!Number.isSafeInteger(m.size)||m.size<1||m.size>50*1024*1024||m.chunkCount!==Math.ceil(m.size/CHUNK))throw assetIntegrityError('アセットの保存状態が不完全、または不正です。復元を中止しました。');
  const parts=[];let received=0;
  for(let i=0;i<m.chunkCount;i++){
   const r=await fetch(API+path+'/'+i,{credentials:'include',cache:'no-store'});
+  if(r.status===404)throw assetIntegrityError('アセットのチャンクが欠落しています。再アップロードが必要です。');
   if(!r.ok)throw new Error('アセット取得失敗: '+r.status);
   const part=await r.arrayBuffer(),expected=i===m.chunkCount-1?m.size-i*CHUNK:CHUNK;
-  if(part.byteLength!==expected)throw new Error('アセットの一部が欠落または破損しています。復元を中止しました。');
+  if(part.byteLength!==expected)throw assetIntegrityError('アセットの一部が欠落または破損しています。復元を中止しました。');
   received+=part.byteLength;parts.push(part);
  }
- if(received!==m.size)throw new Error('アセットの総サイズが一致しません。復元を中止しました。');
+ if(received!==m.size)throw assetIntegrityError('アセットの総サイズが一致しません。復元を中止しました。');
  const blob=new Blob(parts,{type:m.contentType||'application/octet-stream'});
- if(await hashBlob(blob)!==key)throw new Error('アセットのSHA-256検証に失敗しました。破損を防ぐため復元しませんでした。');
+ if(await hashBlob(blob)!==key)throw assetIntegrityError('アセットのSHA-256検証に失敗しました。破損を防ぐため復元しませんでした。');
  return blob;
 }
 async function snapshot(){

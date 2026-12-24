@@ -8,7 +8,7 @@ const template = fs.readFileSync('templates/index.html', 'utf8');
 const template3d = fs.readFileSync('static/pstudio_3d_engine.js', 'utf8');
 
 test('PStudio Cloud client cache key is bumped with account sync changes', () => {
-  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261213-account-cloud-sync-v13'));
+  assert.ok(template.includes('/static/pstudio_cloud.js?v=20261224-cloud-integrity-v14'));
 });
 
 test('PStudio Cloud client uses the same-origin proxy and preserves session protections', () => {
@@ -226,4 +226,21 @@ test('OAuth email-required callback can switch the account UI to registration mo
   const initStart=source.indexOf('async function init()');
   const init=source.slice(initStart);
   assert.ok(!init.includes("setMode('register')"));
+});
+
+
+test('completed Cloud assets are hash-verified before deduplication and corrupted blobs are repaired', () => {
+  const uploadStart = source.indexOf('async function uploadBlob(pid,key,blob){');
+  const downloadStart = source.indexOf('async function downloadBlob(pid,key){');
+  const refreshStart = source.indexOf('async function snapshot(){', downloadStart);
+  assert.ok(uploadStart >= 0 && downloadStart > uploadStart && refreshStart > downloadStart);
+  const upload = source.slice(uploadStart, downloadStart);
+  const download = source.slice(downloadStart, refreshStart);
+  assert.ok(upload.includes('await downloadBlob(pid,key)'));
+  assert.ok(upload.includes("error?.code!=='ASSET_INTEGRITY_FAILURE'"));
+  assert.ok(upload.includes('verifiedRemoteAssets.has(cacheKey)'));
+  assert.ok(upload.includes('verifiedRemoteAssets.add(currentUser.id'));
+  assert.ok(download.includes('assetIntegrityError('));
+  assert.ok(source.includes("code:'ASSET_INTEGRITY_FAILURE'"));
+  assert.ok(download.includes('hashBlob(blob)!==key'));
 });
