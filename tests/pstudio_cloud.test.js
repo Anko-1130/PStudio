@@ -241,6 +241,6 @@ test('completed Cloud assets are hash-verified before deduplication and corrupte
   assert.ok(upload.includes('verifiedRemoteAssets.has(cacheKey)'));
   assert.ok(upload.includes('verifiedRemoteAssets.add(currentUser.id'));
   assert.ok(download.includes('assetIntegrityError('));
-  assert.ok(download.includes('ASSET_INTEGRITY_FAILURE'));
+  assert.ok(source.includes("code:'ASSET_INTEGRITY_FAILURE'"));
   assert.ok(download.includes('hashBlob(blob)!==key'));
 });
