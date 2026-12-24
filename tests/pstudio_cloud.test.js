@@ -238,6 +238,8 @@ test('completed Cloud assets are hash-verified before deduplication and corrupte
   const download = source.slice(downloadStart, refreshStart);
   assert.ok(upload.includes('await downloadBlob(pid,key)'));
   assert.ok(upload.includes("error?.code!=='ASSET_INTEGRITY_FAILURE'"));
+  assert.ok(upload.includes('verifiedRemoteAssets.has(cacheKey)'));
+  assert.ok(upload.includes('verifiedRemoteAssets.add(currentUser.id'));
   assert.ok(download.includes('assetIntegrityError('));
   assert.ok(download.includes('ASSET_INTEGRITY_FAILURE'));
   assert.ok(download.includes('hashBlob(blob)!==key'));
