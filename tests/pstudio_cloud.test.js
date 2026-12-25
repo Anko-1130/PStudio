@@ -244,3 +244,25 @@ test('completed Cloud assets are hash-verified before deduplication and corrupte
   assert.ok(source.includes("code:'ASSET_INTEGRITY_FAILURE'"));
   assert.ok(download.includes('hashBlob(blob)!==key'));
 });
+
+
+test('Cloud save safely recognizes a retry after the server committed but the response was lost', () => {
+  const start = source.indexOf('async function saveCloud(options={})');
+  const end = source.indexOf('\nasync function restoreCloud', start);
+  assert.ok(start >= 0 && end > start);
+  const save = source.slice(start, end);
+
+  const revisionConflict = save.indexOf('if(previous&&previous.revision!==revision)');
+  const sameSnapshot = save.indexOf('previous.document?.syncHash===syncHash', revisionConflict);
+  const linkRefresh = save.indexOf('revision:previous.revision,syncHash,savedAt:Date.now(),dirty:false', sameSnapshot);
+  const retryReturn = save.indexOf('return true;', linkRefresh);
+  const assetUpload = save.indexOf('for(const item of preparedAssets)await uploadBlob(pid,item.blob)');
+  const documentWrite = save.indexOf("await api('/v1/projects/'+pid,{method:'PUT'");
+
+  assert.ok(revisionConflict >= 0);
+  assert.ok(sameSnapshot > revisionConflict);
+  assert.ok(linkRefresh > sameSnapshot);
+  assert.ok(retryReturn > linkRefresh);
+  assert.ok(retryReturn < assetUpload, 'retry must not upload assets again after matching the committed snapshot');
+  assert.ok(retryReturn < documentWrite, 'retry must not write the project document a second time');
+});
