@@ -62,3 +62,25 @@ test('PGEI camera rejects invalid updates without corrupting the previous camera
   assert.equal(camera.getState().type, before.type);
   assert.equal(camera.getState().fov, before.fov);
 });
+
+
+test('PGEI orthographic projection maps viewport bounds and clipping planes to WebGPU NDC', () => {
+  const camera = createPStudioGraphicsCamera({
+    position: [0, 0, 3], target: [0, 0, 0],
+    viewport: { width: 800, height: 400, pixelRatio: 1 },
+    near: 0.5, far: 50,
+    type: 'orthographic', orthographicHeight: 20
+  });
+  const projection = camera.getView().projectionMatrix;
+  const project = point => divideByW(transform(projection, [...point, 1]));
+
+  // Aspect ratio 2 gives an orthographic width of 40 and height of 20.
+  assert.ok(Math.abs(project([-20, 0, -0.5])[0] + 1) < 1e-6);
+  assert.ok(Math.abs(project([20, 0, -0.5])[0] - 1) < 1e-6);
+  assert.ok(Math.abs(project([0, -10, -0.5])[1] + 1) < 1e-6);
+  assert.ok(Math.abs(project([0, 10, -0.5])[1] - 1) < 1e-6);
+
+  // WebGPU clip depth is [0, 1]: near maps to 0, far maps to 1.
+  assert.ok(Math.abs(project([0, 0, -0.5])[2]) < 1e-6);
+  assert.ok(Math.abs(project([0, 0, -50])[2] - 1) < 1e-6);
+});
